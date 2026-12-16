@@ -27,6 +27,13 @@ import (
 //go:embed all:ui/dist
 var frontend embed.FS
 
+//go:embed ui/package.json
+var manifest []byte
+
+var product struct {
+	Name string `json:"productName"`
+}
+
 type App struct {
 	ctx     context.Context
 	running atomic.Int32
@@ -67,7 +74,7 @@ func (a *App) Pick(kind string, start string) ([]string, error) {
 	if kind == "folder" || kind == "project" {
 		title := "选择输出目录"
 		if kind == "project" {
-			title = "打开 Folio 工程目录（包含 document.json）"
+			title = "打开 " + product.Name + " 工程目录（包含 document.json）"
 		}
 		dir, err := wr.OpenDirectoryDialog(a.ctx, wr.OpenDialogOptions{Title: title, DefaultDirectory: start, CanCreateDirectories: kind == "folder"})
 		if dir == "" {
@@ -210,13 +217,16 @@ func (a *App) beforeClose(ctx context.Context) bool {
 }
 
 func main() {
+	if err := json.Unmarshal(manifest, &product); err != nil || product.Name == "" {
+		panic("missing productName in ui/package.json")
+	}
 	app := &App{}
 	assets, err := fs.Sub(frontend, "ui/dist")
 	if err != nil {
 		panic(err)
 	}
 	err = wails.Run(&options.App{
-		Title: "Folio  ·  文档转换与论文翻译", Width: 1150, Height: 790, MinWidth: 920, MinHeight: 655,
+		Title: product.Name + "  ·  文档转换与论文翻译", Width: 1150, Height: 790, MinWidth: 920, MinHeight: 655,
 		BackgroundColour: options.NewRGB(248, 249, 252),
 		AssetServer:      &assetserver.Options{Assets: assets}, OnStartup: app.startup, OnBeforeClose: app.beforeClose,
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},

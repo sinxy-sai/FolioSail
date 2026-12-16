@@ -6,6 +6,7 @@ from pathlib import Path
 
 from convert import SAFE, print_html
 from files import asset, data_url, folder, staged, unique
+from product import NAME
 
 STYLE = """
 @page{size:A4;margin:0}
@@ -105,7 +106,7 @@ def export(project, fmt="pdf", out="", draft=False):
         md.append(f"## 原文第 {n} 页")
         notice = "草稿 · 含未译内容" if draft else "简体中文译本"
         markup.append(
-            f'<section class="sheet"><header><strong>FOLIO</strong><div class="name">{html.escape(name)}</div>'
+            f'<section class="sheet"><header><strong>{html.escape(NAME.upper())}</strong><div class="name">{html.escape(name)}</div>'
             f'<span>{notice}</span></header><div class="viewport"><div class="flow">'
         )
         for b in p["blocks"]:
@@ -139,7 +140,7 @@ def export(project, fmt="pdf", out="", draft=False):
                 markup.append(html.escape(text))
             markup.append("</div>")
         markup.append(
-            f'</div></div><footer><span class="name">Folio　/　{notice}</span>'
+            f'</div></div><footer><span class="name">{html.escape(NAME)}　/　{notice}</span>'
             f'<strong class="part">原文第 {n} 页</strong></footer></section>'
         )
     with staged(dest) as output:
@@ -176,7 +177,7 @@ def export(project, fmt="pdf", out="", draft=False):
                         )
                         start += count
                     result.set_toc(toc)
-                    result.set_metadata({"title": stem, "creator": "Folio"})
+                    result.set_metadata({"title": stem, "creator": NAME})
                     result.save(output, garbage=3, deflate=True)
     return {
         "path": str(dest),

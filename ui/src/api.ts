@@ -87,7 +87,7 @@ declare global {
 }
 export const host = window.go?.main?.App
 export async function run<T>(op: string, args: Record<string, unknown> = {}): Promise<T> {
-  if (!host) throw Error('请从 Folio.exe 打开客户端。')
+  if (!host) throw Error('请通过 Windows 客户端打开此界面。')
   return JSON.parse(await host.Run(JSON.stringify({ op, ...args })))
 }
 export const targets: Record<string, string[]> = {

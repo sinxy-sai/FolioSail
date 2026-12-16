@@ -1,29 +1,73 @@
-param([switch]$EngineOnly, [switch]$DesktopOnly)
-$ErrorActionPreference = "Stop"
+[CmdletBinding()]
+param(
+    [switch]$EngineOnly,
+    [switch]$DesktopOnly,
+    [switch]$Preview
+)
+$ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$env:PYTHONUTF8 = "1"
-$env:PYINSTALLER_CONFIG_DIR = Join-Path $PWD ".cache\pyinstaller"
-$env:GOCACHE = Join-Path $PWD ".cache\go-build"
-$env:GOWORK = "off"
-$env:GOFLAGS = "-buildvcs=false"
-if ($EngineOnly -and $DesktopOnly) { throw 'Choose either -EngineOnly or -DesktopOnly.' }
-$localGo = Get-ChildItem -Path "$env:USERPROFILE\go\pkg\mod\golang.org\toolchain@v0.0.1-go1.2*.windows-amd64\bin\go.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
-if ($localGo -and $localGo.FullName -match 'go(1\.2[67]\.\d+)\.windows') { $env:GOTOOLCHAIN = "go$($Matches[1])" }
-$release = Join-Path $PWD 'dist\Folio'
-New-Item -ItemType Directory -Force -Path $release, 'build' | Out-Null
+if (($EngineOnly -and $DesktopOnly) -or ($Preview -and ($DesktopOnly -or $EngineOnly))) {
+    throw 'Choose at most one build mode.'
+}
+if ([Environment]::OSVersion.Platform -ne 'Win32NT' -or ![Environment]::Is64BitOperatingSystem) {
+    throw 'This build targets Windows x64.'
+}
+
+$product = Get-Content -LiteralPath 'ui\package.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+$name = $product.productName
+if ($name -notmatch '^[\p{L}\p{N}][\p{L}\p{N} _-]{0,47}$' -or $name.EndsWith(' ')) {
+    throw 'Invalid productName in ui/package.json.'
+}
+$env:PYTHONUTF8 = '1'
+$env:PYINSTALLER_CONFIG_DIR = Join-Path $PWD '.cache\pyinstaller'
+if (!$env:GOCACHE) { $env:GOCACHE = Join-Path $PWD '.cache\go-build' }
+$env:GOWORK = 'off'
+$python = Join-Path $PWD '.venv\Scripts\python.exe'
+# PyInstaller recreates its own onedir folder. A preview never reads dist/<app>
+# or changes an installed copy of the desktop client.
+$stage = Join-Path $PWD 'build\stage\folio-cli'
+$release = if ($Preview) { $stage } else { Join-Path $PWD "dist\$name" }
+New-Item -ItemType Directory -Force -Path 'dist', 'build' | Out-Null
+
 if (!$DesktopOnly) {
-    & .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --onedir --console --noupx --log-level WARN --distpath build\stage --workpath build\freeze --specpath build --hidden-import pymupdf.layout --collect-data pymupdf.layout --collect-data latex2mathml --collect-data mammoth --collect-binaries onnxruntime --exclude-module pytest --exclude-module pymupdf4llm --exclude-module tkinter engine\folio-cli.py
-    if ($LASTEXITCODE) {throw 'Could not package the local engine.'}
-    Copy-Item -LiteralPath 'build\stage\folio-cli\folio-cli.exe' -Destination $release -Force
-    Copy-Item -LiteralPath 'build\stage\folio-cli\_internal' -Destination $release -Recurse -Force
+    if (!(Test-Path -LiteralPath $python)) { throw 'Install requirements.txt in .venv first.' }
+    $options = @(
+        '--noconfirm', '--onedir', '--console', '--noupx', '--log-level', 'WARN',
+        '--distpath', 'build\stage', '--workpath', 'build\freeze', '--specpath', 'build',
+        '--add-data', "$PSScriptRoot\ui\package.json:.",
+        '--hidden-import', 'pymupdf.layout', '--collect-data', 'pymupdf.layout',
+        '--collect-data', 'latex2mathml', '--collect-data', 'mammoth',
+        '--collect-binaries', 'onnxruntime',
+        '--exclude-module', 'pytest', '--exclude-module', 'pymupdf4llm',
+        '--exclude-module', 'tkinter', 'engine\folio-cli.py'
+    )
+    & $python -m PyInstaller @options
+    if ($LASTEXITCODE) { throw 'Could not package the local engine.' }
+    if (!$Preview) {
+        New-Item -ItemType Directory -Force -Path $release | Out-Null
+        Copy-Item -LiteralPath "$stage\folio-cli.exe", "$stage\_internal" -Destination $release -Recurse -Force
+    }
 }
 if (!$EngineOnly) {
+    New-Item -ItemType Directory -Force -Path $release | Out-Null
     npm.cmd --prefix ui run build
-    if ($LASTEXITCODE) {throw 'Frontend failed.'}
-    go run ./cmd/icon
-    if ($LASTEXITCODE) {throw 'Icon generation failed.'}
-    go build -trimpath -tags "desktop,production" -ldflags "-H windowsgui -s -w" -o "$release\Folio.exe" .
-    if ($LASTEXITCODE) {throw 'Desktop build failed.'}
+    if ($LASTEXITCODE) { throw 'Frontend build failed.' }
+    go run -mod=readonly -buildvcs=false ./cmd/icon
+    if ($LASTEXITCODE) { throw 'Icon generation failed.' }
+    go build -mod=readonly -buildvcs=false -trimpath -tags 'desktop,production' -ldflags '-H windowsgui -s -w' -o "$release\$name.exe" .
+    if ($LASTEXITCODE) { throw 'Desktop build failed.' }
 }
-if (Test-Path -LiteralPath 'README.md') {Copy-Item -LiteralPath 'README.md' -Destination $release -Force}
-Get-ChildItem -LiteralPath $release -File | Select-Object Name,Length
+Copy-Item -LiteralPath 'README.md', 'THIRD_PARTY.md' -Destination $release -Force
+New-Item -ItemType Directory -Force -Path "$release\docs" | Out-Null
+Copy-Item -LiteralPath 'docs\agent-api.md', 'docs\building.md' -Destination "$release\docs" -Force
+if ($Preview) {
+    go vet -mod=readonly -tags 'desktop,production' ./...
+    if ($LASTEXITCODE) { throw 'Go vet failed.' }
+    & $python -m pytest -q tests
+    if ($LASTEXITCODE) { throw 'Unit tests failed.' }
+    & $python tests\check-release.py --dir $stage
+    if ($LASTEXITCODE) { throw 'Packaged application tests failed.' }
+    & $python scripts\bundle.py
+    if ($LASTEXITCODE) { throw 'Archive verification failed.' }
+}
+Get-ChildItem -LiteralPath $release -File | Select-Object Name, Length

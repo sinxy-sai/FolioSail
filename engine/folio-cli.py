@@ -8,6 +8,7 @@ from pathlib import Path
 
 from convert import browser_path, convert
 from files import asset, json_data
+from product import NAME, VERSION
 from project import Project, parse
 
 for f in (sys.stdin, sys.stdout, sys.stderr):
@@ -26,6 +27,8 @@ def call(op, a, progress=lambda *args: None):
         from agent import codex_path
 
         return {
+            "name": NAME,
+            "version": VERSION,
             "browser": browser_path(),
             "codex": codex_path(),
             "cli": str(
@@ -72,7 +75,8 @@ def call(op, a, progress=lambda *args: None):
 
 
 def cli():
-    arg = argparse.ArgumentParser(description="Folio · 本地格式转换与论文翻译")
+    arg = argparse.ArgumentParser(description=f"{NAME} · 本地格式转换与论文翻译")
+    arg.add_argument("--version", action="version", version=f"{NAME} {VERSION}")
     commands = arg.add_subparsers(dest="op", required=True)
     c = commands.add_parser("convert", help="转换文件，多个图片输入须使用 --merge")
     c.add_argument("paths", nargs="+")

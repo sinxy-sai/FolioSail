@@ -1,5 +1,6 @@
 """Run locally with .venv Python; uses the offline Windows build without a Codex request."""
 
+import argparse
 import base64
 import json
 import subprocess
@@ -10,7 +11,9 @@ import pymupdf
 from PIL import Image
 from samples import fixtures
 
-EXE = Path("dist/Folio/folio-cli.exe").resolve()
+ROOT = Path(__file__).resolve().parents[1]
+PRODUCT = json.loads((ROOT / "ui/package.json").read_text(encoding="utf-8"))
+EXE = ROOT / "dist" / PRODUCT["productName"] / "folio-cli.exe"
 
 
 def run(*args):
@@ -32,7 +35,7 @@ def check_stdio(root):
         doc.new_page().draw_rect((10, 10, 60, 100))
         doc.save(sample)
     path = run("parse", sample, "--fast")["project"]
-    # Invalid page values must not silently trigger --all.
+    # Reject invalid page numbers before selecting any content.
     invalid = subprocess.run([EXE, "read", path, "--page", "0"], capture_output=True, timeout=10)
     assert invalid.returncode
     messages = [
@@ -64,6 +67,7 @@ def check_stdio(root):
     assert [r["id"] for r in responses] == list(range(7))
     results = [r["result"] for r in responses]
     assert results[0]["protocolVersion"] == "2025-06-18"
+    assert results[0]["serverInfo"]["version"] == PRODUCT["version"]
     assert len(results[1]["tools"]) == 5
     assert not any(r.get("isError") for r in results)
     assert base64.b64decode(results[4]["content"][0]["data"]).startswith(b"\x89PNG")
@@ -73,6 +77,8 @@ def check_stdio(root):
 
 
 def test_all(root):
+    assert EXE.with_name(PRODUCT["productName"] + ".exe").is_file()
+    assert run("doctor")["version"] == PRODUCT["version"]
     fixtures(root)
     check_stdio(root)
     for filename, phrase in [
@@ -98,54 +104,68 @@ def test_all(root):
         with pymupdf.open(run("convert", root / "图 1.png", *args, "--to", "pdf")["path"]) as doc:
             assert len(doc) == count
             assert doc[0].rect.width / doc[0].rect.height == 600 / 260
-    src = Path("../../research/literature/papers/VideoJev-arXiv-2610.18615v1.pdf")
-    zh = Path("../../output/pdf/VideoJev-zh/VideoJev-zh.md")
-    if not (src.exists() and zh.exists()):
-        return
-    with pymupdf.open(src) as original, pymupdf.open() as short:
-        short.insert_pdf(original, from_page=0, to_page=0)
-        short.save(root / "VideoJev.pdf")
-    project = run("parse", root / "VideoJev.pdf")["project"]
-    page = run("read", project, "--page", 1, "--pending")
-    abstract = (
-        zh.read_text(encoding="utf8")
-        .split("## 摘要")[1]
-        .split("[论文原文]")[0]
-        .strip()
-        .replace("**", "")
-    )
-    replacements = [
-        "京东",
-        "VideoJev：面向视频理解与交互的系统一模型",
-        None,
-        None,
-        "南京大学、京东、中国科学院大学、清华大学、厦门大学、上海交通大学、中国科学技术大学、复旦大学",
-        "* 同等贡献　‡ 项目负责人　† 通信作者",
-        "摘要",
-        abstract,
-        "图中横轴为延迟（秒），纵轴为性能。左图为时序定位，右图为视频问答。",
-        "图 1　共享计算下的结构化视觉决策。缓存推理为陆续到来的查询复用视频前缀，联合推理每组查询只做一次前向传播。",
-    ]
-    assert len(page["blocks"]) == len(replacements), page["warning"]
-    rows = [
-        dict(id=b["id"], translation=t or b["source"]) for b, t in zip(page["blocks"], replacements)
-    ]
-    imported = root / "translations.json"
-    imported.write_text(json.dumps(dict(items=rows), ensure_ascii=False), encoding="utf-8")
-    run("apply", project, imported)
+    check_paper(root)
+    print("passed", root, flush=True)
+
+
+def check_paper(root):
+    """Exercise the real layout model and typesetter without a private paper or a model call."""
+    source = root / "研究样例.pdf"
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((54, 80), "Local document processing", fontsize=20)
+        page.insert_text((54, 128), "A test figure is shown below.", fontsize=12)
+        page.insert_image(pymupdf.Rect(60, 180, 510, 375), filename=str(root / "图 1.png"))
+        page.insert_text((54, 410), "Figure 1. A synthetic shape.", fontsize=11)
+        page = doc.new_page()
+        page.insert_text((54, 90), "Another page for translation.", fontsize=12)
+        doc.save(source)
+    parsed = run("parse", source)
+    assert parsed["count"] == 2 and parsed["figures"] >= 1
+    assert not any(page["warning"] for page in parsed["pages"]), parsed["pages"]
+    project = Path(parsed["project"])
+    for n in (1, 2):
+        page = run("read", project, "--page", n, "--pending")
+        assert any(
+            "page" in b["source"] if n == 2 else "processing" in b["source"] for b in page["blocks"]
+        ), page["blocks"]
+        if n == 1:
+            image = next(b for b in page["blocks"] if "image" in b)
+            assert run("image", project, "--id", image["id"])["url"].startswith("data:image/png;")
+        rows = [{"id": b["id"], "translation": f"译文样例 {n} {b['id']}"} for b in page["blocks"]]
+        imported = root / f"page{n}.json"
+        imported.write_text(
+            json.dumps({"revision": page["revision"], "items": rows}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        run("apply", project, imported)
+        if n == 1:
+            assert not run("validate", project)["ready"]
+            draft = run("export", project, "--draft", "--format", "md")
+            assert "〔待译〕" in Path(draft["path"]).read_text(encoding="utf-8")
     assert run("validate", project)["ready"]
     for fmt in ("pdf", "bilingual", "md"):
         file = Path(run("export", project, "--format", fmt)["path"])
         if fmt == "md":
-            assert "视觉智能体" in file.read_text(encoding="utf-8")
+            text = file.read_text(encoding="utf-8")
+            assert "译文样例" in text and "data:image/png" in text and "〔待译〕" not in text
         else:
-            verify_pdf(file, "视觉智能体")
+            verify_pdf(file, "译文样例")
             with pymupdf.open(file) as doc:
-                assert len(doc) == (2 if fmt == "bilingual" else 1)
-                doc[-1].get_pixmap().save(root / "translated.png")
-    print("passed", root, flush=True)
+                assert len(doc) == (4 if fmt == "bilingual" else 2)
+                assert "p0002" in doc[-1].get_text()
+                assert doc.metadata["creator"] == PRODUCT["productName"]
+                if fmt == "bilingual":
+                    assert "Local document processing" in doc[0].get_text()
+                    assert "Another page" in doc[2].get_text()
 
 
 if __name__ == "__main__":
-    Path(".cache").mkdir(exist_ok=True)
-    test_all(Path(tempfile.mkdtemp(prefix="release-", dir=".cache")))
+    parser = argparse.ArgumentParser(description="Check a bundled Windows client offline")
+    parser.add_argument("--dir", type=Path, help="Directory containing the two executables")
+    args = parser.parse_args()
+    if args.dir:
+        EXE = args.dir.resolve() / "folio-cli.exe"
+    (ROOT / ".cache").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="smoke-", dir=ROOT / ".cache") as work:
+        test_all(Path(work))
