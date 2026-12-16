@@ -1,0 +1,13 @@
+.venv/
+.cache/
+build/
+dist/
+*.syso
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+projects/
+ui/node_modules/
+ui/dist/
+*.folio/
+*.log
