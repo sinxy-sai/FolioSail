@@ -33,7 +33,7 @@ HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def codex_path():
-    custom = os.environ.get("FOLIO_CODEX")
+    custom = os.environ.get("FOLIOSAIL_CODEX")
     if custom and Path(custom).is_file():
         return str(Path(custom).resolve())
     cli = shutil.which("codex.exe" if os.name == "nt" else "codex")
@@ -108,7 +108,7 @@ def translate(project, n):
     if not exe:
         raise ValueError("找不到 Codex CLI。请安装并登录，或在设置中查看外部 Agent 接入方法。")
     prompt, image = request(project, n)
-    with tempfile.TemporaryDirectory(prefix="folio-codex-") as td:
+    with tempfile.TemporaryDirectory(prefix="foliosail-codex-") as td:
         wd = Path(td)
         save_json(wd / "schema.json", SCHEMA)
         argv = [
@@ -217,7 +217,7 @@ def handle(root, msg):
         return {
             "protocolVersion": v if v in allowed else allowed[-1],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "folio", "title": NAME, "version": VERSION},
+            "serverInfo": {"name": "foliosail", "title": NAME, "version": VERSION},
         }
     if method == "ping":
         return {}

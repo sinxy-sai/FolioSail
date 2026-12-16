@@ -18,8 +18,8 @@ dist/
 
 # Documents, translations and temporary project folders
 projects/
-*.folio/
-.folio-*/
+*.foliosail/
+.foliosail-*/
 exports/
 *.pdf
 *.mobi

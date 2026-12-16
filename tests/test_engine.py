@@ -40,6 +40,8 @@ def test_repeat_parse_and_outputs_are_independent(book):
     before = src.read_bytes()
     second = parse(src, fast=True)
     assert second["project"] != str(book.root)
+    assert book.root.suffix == ".foliosail" and book.doc["schema"] == "foliosail.paper/1"
+    assert Path(second["project"]).suffix == ".foliosail"
     assert before == src.read_bytes() == (book.root / "original.pdf").read_bytes()
     assert book.status()["total"] == 3
     assert book.page(2)["blocks"][0]["kind"] == "scan"
@@ -47,6 +49,22 @@ def test_repeat_parse_and_outputs_are_independent(book):
     for page in (0, -1, 3, True):
         with pytest.raises(ValueError):
             book.page(page)
+
+
+def test_project_requires_native_folder_and_schema(book):
+    with pytest.raises(ValueError, match="工程目录"):
+        Project(book.root / "document.json")
+    foreign = book.root.with_suffix(".folio")
+    book.root.rename(foreign)
+    try:
+        with pytest.raises(ValueError, match="工程目录"):
+            Project(foreign)
+    finally:
+        foreign.rename(book.root)
+    doc = {**book.doc, "schema": "folio.paper/1"}
+    (book.root / "document.json").write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(ValueError, match="无法识别"):
+        Project(book.root)
 
 
 @pytest.mark.parametrize("bad", [row(1), row(12), row(2, ""), row(2, None), 3])

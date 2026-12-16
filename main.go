@@ -74,7 +74,7 @@ func (a *App) Pick(kind string, start string) ([]string, error) {
 	if kind == "folder" || kind == "project" {
 		title := "选择输出目录"
 		if kind == "project" {
-			title = "打开 " + product.Name + " 工程目录（包含 document.json）"
+			title = "打开 " + product.Name + " 工程目录（.foliosail）"
 		}
 		dir, err := wr.OpenDirectoryDialog(a.ctx, wr.OpenDialogOptions{Title: title, DefaultDirectory: start, CanCreateDirectories: kind == "folder"})
 		if dir == "" {
@@ -141,7 +141,7 @@ func (a *App) Files(paths []string) []map[string]any {
 
 func engine() string {
 	exe, _ := os.Executable()
-	return filepath.Join(filepath.Dir(exe), "folio-cli.exe")
+	return filepath.Join(filepath.Dir(exe), "foliosail-engine.exe")
 }
 
 type response struct {
@@ -150,14 +150,15 @@ type response struct {
 	Result   json.RawMessage `json:"result"`
 }
 
-// Use argument arrays and a JSON pipe. No user paths or paper content enter a shell command.
+// Desktop requests use a private JSON pipe, independent of the project-scoped MCP service.
 func (a *App) Run(request string) (string, error) {
 	if !json.Valid([]byte(request)) {
 		return "", errors.New("无效请求")
 	}
 	a.running.Add(1)
 	defer a.running.Add(-1)
-	cmd := exec.CommandContext(a.ctx, engine(), "rpc")
+	cmd := exec.CommandContext(a.ctx, engine())
+	cmd.Env = append(os.Environ(), "FOLIOSAIL_MCP_PROJECT=")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: win.CREATE_NO_WINDOW}
 	cmd.Dir = filepath.Dir(engine())
 	cmd.Stdin = strings.NewReader(request)
@@ -168,7 +169,7 @@ func (a *App) Run(request string) (string, error) {
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err = cmd.Start(); err != nil {
-		return "", errors.New("无法启动 folio-cli.exe，请保留完整程序目录")
+		return "", errors.New("无法启动 FolioSail 本地引擎，请完整解压程序包")
 	}
 	scan := bufio.NewScanner(pipe)
 	scan.Buffer(make([]byte, 65536), 64<<20)
@@ -199,7 +200,7 @@ func (a *App) Run(request string) (string, error) {
 		return "", errors.New(failure)
 	}
 	if err != nil || result == "" {
-		return "", fmt.Errorf("引擎未返回结果。请在命令行运行 folio-cli.exe doctor 检查环境（%v）", err)
+		return "", fmt.Errorf("本地引擎未返回结果，请检查程序目录是否完整（%v）", err)
 	}
 	return result, nil
 }
@@ -214,22 +215,6 @@ func (a *App) beforeClose(ctx context.Context) bool {
 	}
 	_, _ = wr.MessageDialog(ctx, wr.MessageDialogOptions{Type: wr.InfoDialog, Title: "任务正在执行", Message: "正在安全处理本地文件。请等待当前操作完成后关闭，连续翻译可先点击暂停。"})
 	return true
-}
-
-// WebView2 normally keys the profile by executable name. Keep existing settings
-// and recent projects when upgrading, without copying or moving user data.
-func webviewProfile() string {
-	root := os.Getenv("APPDATA")
-	if root == "" {
-		return ""
-	}
-	for _, exe := range []string{product.Name + ".exe", "Folio.exe"} {
-		dir := filepath.Join(root, exe)
-		if info, err := os.Stat(filepath.Join(dir, "EBWebView")); err == nil && info.IsDir() {
-			return dir
-		}
-	}
-	return ""
 }
 
 func main() {
@@ -247,7 +232,7 @@ func main() {
 		AssetServer:      &assetserver.Options{Assets: assets}, OnStartup: app.startup, OnBeforeClose: app.beforeClose,
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		Bind:        []interface{}{app},
-		Windows:     &windows.Options{Theme: windows.Light, WebviewUserDataPath: webviewProfile()},
+		Windows:     &windows.Options{Theme: windows.Light},
 	})
 	if err != nil {
 		println(err.Error())

@@ -25,7 +25,7 @@ export interface Result {
 export interface Device {
   browser: string
   codex: string
-  cli: string
+  engine: string
 }
 export interface PageInfo {
   number: number

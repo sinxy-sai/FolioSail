@@ -25,7 +25,7 @@ $env:GOWORK = 'off'
 $python = Join-Path $PWD '.venv\Scripts\python.exe'
 # PyInstaller recreates its own onedir folder. A preview never reads dist/<app>
 # or changes an installed copy of the desktop client.
-$stage = Join-Path $PWD 'build\stage\folio-cli'
+$stage = Join-Path $PWD 'build\stage\foliosail-engine'
 $release = if ($Preview) { $stage } else { Join-Path $PWD "dist\$name" }
 New-Item -ItemType Directory -Force -Path 'dist', 'build' | Out-Null
 
@@ -40,13 +40,13 @@ if (!$DesktopOnly) {
         '--collect-data', 'latex2mathml', '--collect-data', 'mammoth',
         '--collect-binaries', 'onnxruntime',
         '--exclude-module', 'pytest', '--exclude-module', 'pymupdf4llm',
-        '--exclude-module', 'tkinter', 'engine\folio-cli.py'
+        '--exclude-module', 'tkinter', '--name', 'foliosail-engine', 'engine\bridge.py'
     )
     & $python -m PyInstaller @options
     if ($LASTEXITCODE) { throw 'Could not package the local engine.' }
     if (!$Preview) {
         New-Item -ItemType Directory -Force -Path $release | Out-Null
-        Copy-Item -LiteralPath "$stage\folio-cli.exe", "$stage\_internal" -Destination $release -Recurse -Force
+        Copy-Item -LiteralPath "$stage\foliosail-engine.exe", "$stage\_internal" -Destination $release -Recurse -Force
     }
 }
 if (!$EngineOnly) {

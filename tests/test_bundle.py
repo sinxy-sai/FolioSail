@@ -35,7 +35,7 @@ def test_stage_is_self_contained(stage):
     "relative",
     [
         "notes.txt",
-        "projects/example.folio/pages/p0001.png",
+        "projects/example.foliosail/pages/p0001.png",
         "_internal/paper.PDF",
         "_internal/AGENTS.md",
         "_internal/.env.local",
@@ -44,7 +44,7 @@ def test_stage_is_self_contained(stage):
         "_internal/.ssh/id_ed25519",
         "_internal/.npmrc",
         "_internal/exports/result.md",
-        "_internal/example.folio/pages/p0001.png",
+        "_internal/example.foliosail/pages/p0001.png",
     ],
 )
 def test_reject_local_content(stage, relative):

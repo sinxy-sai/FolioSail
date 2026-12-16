@@ -3,6 +3,7 @@
 import argparse
 import base64
 import json
+import os
 import struct
 import subprocess
 import tempfile
@@ -15,13 +16,30 @@ from samples import fixtures
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT = json.loads((ROOT / "ui/package.json").read_text(encoding="utf-8"))
-EXE = ROOT / "dist" / PRODUCT["productName"] / "folio-cli.exe"
+EXE = ROOT / "dist" / PRODUCT["productName"] / "foliosail-engine.exe"
 
 
-def run(*args):
-    p = subprocess.run([EXE, *map(str, args)], capture_output=True, encoding="utf8", timeout=170)
-    assert not p.returncode, (args, p.stderr[-800:])
-    return json.loads(p.stdout)
+def run(op, *, expect_error=False, **payload):
+    """Use the desktop's JSON pipe. Progress events precede the final reply."""
+    proc = subprocess.run(
+        [EXE],
+        input=json.dumps({"op": op, **payload}, default=str, ensure_ascii=False),
+        env={**os.environ, "FOLIOSAIL_MCP_PROJECT": ""},
+        capture_output=True,
+        encoding="utf8",
+        timeout=170,
+    )
+    assert proc.stdout, (op, proc.stderr[-800:])
+    events = [json.loads(line) for line in proc.stdout.splitlines()]
+    reply = events.pop()
+    if expect_error:
+        assert proc.returncode and reply.get("error"), (op, reply)
+        return reply["error"]
+    assert not proc.returncode and "result" in reply, (op, reply, proc.stderr[-800:])
+    if op == "parse":
+        total = reply["result"]["count"]
+        assert events == [{"progress": [i, total]} for i in range(1, total + 1)]
+    return reply["result"]
 
 
 def verify_pdf(path, phrase):
@@ -60,10 +78,10 @@ def check_stdio(root):
     with pymupdf.open() as doc:
         doc.new_page().draw_rect((10, 10, 60, 100))
         doc.save(sample)
-    path = run("parse", sample, "--fast")["project"]
+    path = run("parse", file=sample)["project"]
+    assert Path(path) == sample.with_suffix(".foliosail")
     # Reject invalid page numbers before selecting any content.
-    invalid = subprocess.run([EXE, "read", path, "--page", "0"], capture_output=True, timeout=10)
-    assert invalid.returncode
+    assert "页码" in run("read", project=path, page=0, expect_error=True)
     messages = [
         {"method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
         {"method": "tools/list"},
@@ -82,7 +100,8 @@ def check_stdio(root):
     rows = [json.dumps({"jsonrpc": "2.0", "id": i, **msg}) for i, msg in enumerate(messages)]
     rows.insert(1, json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}))
     proc = subprocess.run(
-        [EXE, "mcp", path],
+        [EXE],
+        env={**os.environ, "FOLIOSAIL_MCP_PROJECT": path},
         input="\n".join(rows) + "\n",
         capture_output=True,
         timeout=25,
@@ -94,6 +113,7 @@ def check_stdio(root):
     results = [r["result"] for r in responses]
     assert results[0]["protocolVersion"] == "2025-06-18"
     assert results[0]["serverInfo"]["version"] == PRODUCT["version"]
+    assert results[0]["serverInfo"]["name"] == "foliosail"
     assert results[0]["serverInfo"]["title"] == PRODUCT["productName"]
     assert len(results[1]["tools"]) == 5
     assert not any(r.get("isError") for r in results)
@@ -106,7 +126,13 @@ def check_stdio(root):
 def test_all(root):
     check_icons(EXE.with_name(PRODUCT["productName"] + ".exe"))
     check_icons(EXE)
-    device = run("doctor")
+    for arg in ("--help", "doctor", "rpc"):
+        proc = subprocess.run(
+            [EXE, arg], input=b'{"op":"environment"}', capture_output=True, timeout=15
+        )
+        assert proc.returncode == 2 and not proc.stdout
+    device = run("environment")
+    assert Path(device["engine"]) == EXE
     assert device["name"] == PRODUCT["productName"] and device["version"] == PRODUCT["version"]
     fixtures(root)
     check_stdio(root)
@@ -116,22 +142,23 @@ def test_all(root):
         ("稿件.docx", "中文测试文档"),
         ("book.mobi", "电子书正文"),
     ]:
-        dest = run("convert", root / filename, "--to", "pdf")
+        dest = run("convert", paths=[root / filename], target="pdf")
         verify_pdf(Path(dest["path"]), phrase)
-    html = Path(run("convert", root / "文稿.md", "--to", "html")["path"]).read_text(
+    html = Path(run("convert", paths=[root / "文稿.md"], target="html")["path"]).read_text(
         encoding="utf-8"
     )
     assert "data:image/png" in html and "<math" in html and "<table" in html
     for name, f in [("图 1.png", "jpeg"), ("picture.jpg", "png")]:
-        path = run("convert", root / name, "--to", f)["path"]
+        path = run("convert", paths=[root / name], target=f)["path"]
         with Image.open(path) as im:
             assert im.format == f.upper() and im.size == (600, 260)
             if f == "jpeg":
                 assert im.getpixel((0, 0)) == (255, 255, 255)
         print(name, f, flush=True)
-    for args, count in [([], 1), ([root / "picture.jpg", "--merge"], 2)]:
-        with pymupdf.open(run("convert", root / "图 1.png", *args, "--to", "pdf")["path"]) as doc:
-            assert len(doc) == count
+    for paths in [[root / "图 1.png"], [root / "图 1.png", root / "picture.jpg"]]:
+        result = run("convert", paths=paths, target="pdf", merge=len(paths) > 1)
+        with pymupdf.open(result["path"]) as doc:
+            assert len(doc) == len(paths)
             assert doc[0].rect.width / doc[0].rect.height == 600 / 260
     check_paper(root)
     print("passed", root, flush=True)
@@ -149,32 +176,40 @@ def check_paper(root):
         page = doc.new_page()
         page.insert_text((54, 90), "Another page for translation.", fontsize=12)
         doc.save(source)
-    parsed = run("parse", source)
+    parsed = run("parse", file=source)
     assert parsed["count"] == 2 and parsed["figures"] >= 1
     assert not any(page["warning"] for page in parsed["pages"]), parsed["pages"]
     project = Path(parsed["project"])
     for n in (1, 2):
-        page = run("read", project, "--page", n, "--pending")
+        page = run("read", project=project, page=n)
+        assert page["previewData"].startswith("data:image/png;")
         assert any(
             "page" in b["source"] if n == 2 else "processing" in b["source"] for b in page["blocks"]
         ), page["blocks"]
         if n == 1:
             image = next(b for b in page["blocks"] if "image" in b)
-            assert run("image", project, "--id", image["id"])["url"].startswith("data:image/png;")
-        rows = [{"id": b["id"], "translation": f"译文样例 {n} {b['id']}"} for b in page["blocks"]]
+            assert run("image", project=project, id=image["id"])["url"].startswith(
+                "data:image/png;"
+            )
+        rows = [
+            {"id": b["id"], "translation": f"译文样例 {n} {b['id']}"}
+            for b in page["blocks"]
+            if b["translate"]
+        ]
         imported = root / f"page{n}.json"
         imported.write_text(
             json.dumps({"revision": page["revision"], "items": rows}, ensure_ascii=False),
             encoding="utf-8",
         )
-        run("apply", project, imported)
+        run("apply", project=project, file=imported)
         if n == 1:
-            assert not run("validate", project)["ready"]
-            draft = run("export", project, "--draft", "--format", "md")
+            assert "待译" in run("export", project=project, format="md", expect_error=True)
+            draft = run("export", project=project, draft=True, format="md")
             assert "〔待译〕" in Path(draft["path"]).read_text(encoding="utf-8")
-    assert run("validate", project)["ready"]
+    status = run("status", project=project)
+    assert status["done"] == status["total"] > 0
     for fmt in ("pdf", "bilingual", "md"):
-        file = Path(run("export", project, "--format", fmt)["path"])
+        file = Path(run("export", project=project, format=fmt)["path"])
         if fmt == "md":
             text = file.read_text(encoding="utf-8")
             assert "译文样例" in text and "data:image/png" in text and "〔待译〕" not in text
@@ -188,6 +223,12 @@ def check_paper(root):
                 if fmt == "bilingual":
                     assert "Local document processing" in doc[0].get_text()
                     assert "Another page" in doc[2].get_text()
+    manifest = project / "document.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert data["schema"] == "foliosail.paper/1"
+    data["schema"] = "folio.paper/1"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    assert "重新导入" in run("status", project=project, expect_error=True)
 
 
 if __name__ == "__main__":
@@ -195,7 +236,7 @@ if __name__ == "__main__":
     parser.add_argument("--dir", type=Path, help="Directory containing the two executables")
     args = parser.parse_args()
     if args.dir:
-        EXE = args.dir.resolve() / "folio-cli.exe"
+        EXE = args.dir.resolve() / EXE.name
     (ROOT / ".cache").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="smoke-", dir=ROOT / ".cache") as work:
         test_all(Path(work))

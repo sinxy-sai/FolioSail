@@ -12,12 +12,12 @@ from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGE = ROOT / "build/stage/folio-cli"
+STAGE = ROOT / "build/stage/foliosail-engine"
 MANIFEST = json.loads((ROOT / "ui/package.json").read_text(encoding="utf-8"))
 NAME, VERSION = MANIFEST["productName"], MANIFEST["version"]
 REQUIRED = {
     f"{NAME}.exe",
-    "folio-cli.exe",
+    "foliosail-engine.exe",
     "README.md",
     "THIRD_PARTY.md",
     "assets/foliosail.svg",
@@ -51,7 +51,7 @@ def staged_files(stage):
             or path.suffix.lower()
             in {".pdf", ".mobi", ".docx", ".pem", ".key", ".pfx", ".p12", ".log"}
             or any(
-                part.lower().endswith(".folio")
+                part.lower().endswith(".foliosail")
                 or part.lower()
                 in {".git", ".ssh", ".aws", ".codex", ".agents", "projects", "exports"}
                 for part in path.relative_to(stage).parts

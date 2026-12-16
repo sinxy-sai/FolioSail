@@ -1,4 +1,4 @@
-"""Local file primitives shared by the CLI and desktop bridge."""
+"""Local file primitives shared by the desktop bridge and translation tools."""
 
 import base64
 import json
@@ -34,7 +34,7 @@ def unique(path):
 def staged(path, *, replace=False):
     """Publish completed artifacts only. A parallel job must never replace another result."""
     path = Path(path)
-    fd, temp = tempfile.mkstemp(prefix=".folio-", suffix=path.suffix, dir=path.parent)
+    fd, temp = tempfile.mkstemp(prefix=".foliosail-", suffix=path.suffix, dir=path.parent)
     os.close(fd)
     temp = Path(temp)
     try:

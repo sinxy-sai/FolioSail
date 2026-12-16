@@ -1,4 +1,4 @@
-"""Keep desktop, CLI, PDF metadata and MCP aligned with the same build manifest."""
+"""Keep desktop, PDF metadata and MCP aligned with the same build manifest."""
 
 import json
 import sys

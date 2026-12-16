@@ -8,9 +8,10 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from files import asset, data_url, folder, input_file, json_data, save_json, unique
+from files import asset, data_url, input_file, json_data, save_json, unique
 
-SCHEMA = "folio.paper/1"
+EXTENSION = ".foliosail"
+SCHEMA = "foliosail.paper/1"
 VISUAL = {"picture", "table", "formula", "scan"}
 
 
@@ -164,17 +165,14 @@ def extract(page, root, n, use_layout):
     }
 
 
-def parse(source, out="", fast=False, progress=lambda *args: None):
+def parse(source, *, fast=False, progress=lambda *args: None):
     import pymupdf as fitz
 
     src = input_file(source)
     if src.suffix.lower() != ".pdf":
         raise ValueError("论文工作区只接受 PDF。")
-    dest = Path(out).resolve() if out else unique(src.with_suffix(".folio"))
-    if dest.exists():
-        raise ValueError("工程目录已存在，请打开已有工程或使用新目录。")
-    folder(dest.parent)
-    with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".folio-") as tmp:
+    dest = unique(src.with_suffix(EXTENSION))
+    with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".foliosail-") as tmp:
         root = Path(tmp) / "project"
         (root / "figures").mkdir(parents=True)
         (root / "pages").mkdir()
@@ -221,15 +219,15 @@ def lock(root):
 class Project:
     def __init__(self, path):
         root = Path(path).resolve()
-        if root.name == "document.json" and root.is_file():
-            root = root.parent
+        if root.suffix.lower() != EXTENSION or not root.is_dir():
+            raise ValueError(f"请选择 {EXTENSION} 工程目录，或重新导入原始 PDF。")
         self.root = root
         for f in ("document.json", "translations.json", "original.pdf", ".write.lock"):
             if (root / f).resolve().parent != root:
                 raise ValueError("工程文件路径异常。")
         self.doc = json_data(root / "document.json")
-        if self.doc["schema"] != SCHEMA or Path(self.doc["name"]).name != self.doc["name"]:
-            raise ValueError("无法识别此工程。")
+        if self.doc.get("schema") != SCHEMA or Path(self.doc["name"]).name != self.doc["name"]:
+            raise ValueError("无法识别此工程，请重新导入原始 PDF。")
         self.pages = self.doc["pages"]
         if not self.pages or not self.doc["name"] or self.doc["name"] in (".", ".."):
             raise ValueError("工程中缺少论文名称或页面。")
