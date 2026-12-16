@@ -853,6 +853,22 @@ textarea:focus {
   width: 100%;
   justify-content: space-between;
 }
+.license {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.license summary {
+  cursor: pointer;
+}
+.license pre {
+  max-height: 36vh;
+  overflow: auto;
+  padding: 12px;
+  background: #f6f7fa;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.6 Consolas, monospace;
+}
 .callout,
 .copy-area {
   padding: 11px 14px;

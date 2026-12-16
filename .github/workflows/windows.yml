@@ -48,5 +48,5 @@ jobs:
           go mod download
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go mod verify
-      - name: Build and test a local preview without uploading
-        run: .\package.ps1 -Preview
+      - name: Build and test the Windows release without uploading
+        run: .\package.ps1 -Release

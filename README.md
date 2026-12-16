@@ -1,12 +1,15 @@
 # <img src="assets/foliosail.svg" width="48" height="48" align="absmiddle" alt=""> FolioSail
 
+[![AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-554bb8)](LICENSE)
+[![Windows build](https://github.com/sinxy-sai/FolioSail/actions/workflows/windows.yml/badge.svg)](https://github.com/sinxy-sai/FolioSail/actions/workflows/windows.yml)
+
 一个面向 Windows x64 的文档转换与论文翻译客户端。常用格式可在本地批量转换。翻译论文时，FolioSail 提取段落、页面和图表，按编号接收译文，再生成中文 PDF、双语 PDF 或 Markdown。
 
-当前为开发预览版。**项目许可证尚未确定**，依赖授权见 [第三方组件说明](THIRD_PARTY.md)。
+**[下载 Windows x64 便携包](https://github.com/sinxy-sai/FolioSail/releases/download/v0.1.0/FolioSail-0.1.0-windows-x64.zip)**　·　[版本说明与校验值](https://github.com/sinxy-sai/FolioSail/releases/tag/v0.1.0)　·　[更新记录](CHANGELOG.md)
 
 ## 快速开始
 
-- **使用便携包**　解压到空目录，双击 `FolioSail.exe`。请保持 `foliosail-engine.exe` 和 `_internal` 与主程序在同一目录。预览包未签名，无需安装开发工具。
+- **使用便携包**　将 ZIP 完整解压到空目录，打开 `FolioSail` 文件夹，双击 `FolioSail.exe`。请保持 `foliosail-engine.exe` 和 `_internal` 与主程序在同一目录。程序未签名，建议先[校验下载文件](docs/building.md#校验下载文件)。无需安装开发工具。
 - **从源码构建**　按 [Windows 构建与测试](docs/building.md) 安装依赖并运行 `.\package.ps1`。
 - **使用现有 Agent**　打开翻译工程后点击「Agent 接口」复制任务说明。JSON 示例和 MCP 配置见 [Agent 接入指南](docs/agent-api.md)。
 
@@ -47,3 +50,9 @@ Windows 界面使用 WebView2。排版 Markdown、HTML、DOCX 和译文 PDF 需�
 - 在「偏好设置」查看 Codex CLI 检测结果。自动检测失败时，可在启动客户端的 PowerShell 会话里设置 `$env:FOLIOSAIL_CODEX = 'C:\你的路径\codex.exe'`，再从同一会话启动程序。无需把 API 密钥填进 FolioSail。
 
 **报告问题时请保护原文。** 优先提交由合成内容复现的最小样例。不要上传整份工程、个人路径、登录信息、未公开论文或未脱敏的日志。
+
+## 许可证与源码
+
+Copyright © 2026 FolioSail contributors. FolioSail 采用 [GNU Affero General Public License 第 3 版](LICENSE)（仅第 3 版，`AGPL-3.0-only`）。你可以依照许可条款使用、修改和再分发本程序。本程序不提供任何担保。
+
+[v0.1.0 源码](https://github.com/sinxy-sai/FolioSail/archive/refs/tags/v0.1.0.zip) 包含构建脚本、依赖清单和测试，详见[构建说明](docs/building.md)。第三方组件保留各自的许可条款，来源及对应源码见[第三方组件说明](THIRD_PARTY.md)。

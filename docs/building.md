@@ -21,22 +21,27 @@ go mod verify
 - `.\.venv\Scripts\python.exe -m pytest -q tests` 检查冲突保护、数据校验、翻译请求、超时恢复及 MCP 工具。在线请求使用模拟响应。
 - `.\.venv\Scripts\python.exe tests\check-release.py` 测试已打包的客户端引擎。它在临时目录生成 Markdown、DOCX、电子书、图像、扫描页和两页论文，完成真实排版与导出。不读取个人论文，也不调用在线翻译。
 
-## 构建本地预览包
+## 构建 Windows 发行包
+
+要复现 v0.1.0，请下载并解压[此版本的源码](https://github.com/sinxy-sai/FolioSail/archive/refs/tags/v0.1.0.zip)，按上文安装依赖，再执行构建命令。
 
 ~~~powershell
-.\package.ps1 -Preview
+.\package.ps1 -Release
 ~~~
 
-预览模式重新生成独立的打包目录，运行 Go 静态检查、单元测试与真实可执行文件测试。通过后，在 `dist` 输出带有版本号的 `*-preview-windows-x64.zip` 和对应的 `.sha256`。重复构建相同版本会更新同名预览包。脚本不会推送代码、打标签、上传附件或创建 GitHub Release。
+脚本会重新生成独立的打包目录，运行 Go 静态检查、单元测试与真实可执行文件测试，并核对版面模型的散列值和许可文件。通过后，在 `dist` 输出 `FolioSail-0.1.0-windows-x64.zip` 和对应的 `.sha256`。使用 `-Preview` 可生成独立命名的预览包。两种模式均只在本机生成文件，重复构建同一版本会替换同名产物。
 
-校验下载的预览包时，请将文件路径换成实际版本，并通过可信渠道取得校验文件。
+## 校验下载文件
+
+从[发布页](https://github.com/sinxy-sai/FolioSail/releases/tag/v0.1.0)下载 ZIP 与同名的 `.sha256` 文件，在下载目录用 PowerShell 执行下列命令。也可以用 `Get-FileHash` 的结果对照发布页上的校验值。
 
 ~~~powershell
-$file = '.\dist\FolioSail-0.1.0-preview-windows-x64.zip'
+$file = '.\FolioSail-0.1.0-windows-x64.zip'
 $expected = (Get-Content -LiteralPath "$file.sha256" -Raw).Split(' ')[0]
 if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
     throw 'Checksum mismatch'
 }
+Write-Output 'SHA-256 OK'
 ~~~
 
 ## 发布前核对

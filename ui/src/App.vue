@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { productName, version } from '../package.json'
+import { productName, version, license } from '../package.json'
+import licenseText from '../../LICENSE?raw'
 import lightIcon from '../../assets/foliosail-small-light.svg'
 import darkIcon from '../../assets/foliosail-small-dark.svg'
 import {
@@ -1035,8 +1036,17 @@ onMounted(async () => {
           </p>
           <p class="callout">
             HTML 采用离线静态打印。DOCX、MOBI 按正文重新排版，仅支持未加密的文件。
-          </p></template
-        >
+          </p>
+          <h4>关于 {{ productName }} v{{ version }}</h4>
+          <p>© 2026 FolioSail contributors · {{ license }}<br />可依许可条款修改和再分发。本程序不提供任何担保。</p>
+          <details class="license">
+            <summary>查看许可全文</summary>
+            <pre tabindex="0">{{ licenseText }}</pre>
+          </details>
+          <button class="link" @click="copy('https://github.com/sinxy-sai/FolioSail/tree/v' + version)">
+            <Copy />复制本版本源码链接
+          </button>
+        </template>
         <template v-if="modal === 'agent'"
           ><h2>Agent 接口</h2>
           <p>{{ productName }} 在本地处理解析和排版，Agent 只需读取段落与图像，按编号返回译文。</p>

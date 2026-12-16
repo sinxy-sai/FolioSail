@@ -1,5 +1,6 @@
-"""Guard the preview package against local files and stale engine metadata."""
+"""Guard release archives against local files, changed models and stale metadata."""
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ def stage(tmp_path):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"test")
     (tmp_path / "_internal/package.json").write_text(json.dumps(bundle.MANIFEST), encoding="utf-8")
+    (tmp_path / "LICENSE").write_bytes((bundle.ROOT / "LICENSE").read_bytes())
     return tmp_path
 
 
@@ -29,6 +31,29 @@ def test_stage_is_self_contained(stage):
     path.unlink()
     with pytest.raises(ValueError, match="Missing"):
         bundle.staged_files(stage)
+
+
+def test_release_license(stage):
+    assert bundle.MANIFEST["license"] == "AGPL-3.0-only"
+    (stage / "LICENSE").write_text("wrong license", encoding="utf-8")
+    with pytest.raises(ValueError, match="license"):
+        bundle.staged_files(stage)
+
+
+def test_only_reviewed_models_allowed(tmp_path):
+    model = tmp_path / "sample.onnx"
+    model.write_bytes(b"reviewed")
+    manifest = tmp_path / "models.sha256"
+    digest = hashlib.sha256(model.read_bytes()).hexdigest()
+    manifest.write_text(f"{digest}  sample.onnx\n", encoding="utf-8")
+    entries = {bundle.MODEL_DIR + model.name: model}
+    bundle.verify_models(entries, manifest)
+    for wrong in ({}, {**entries, "_internal/extra.onnx": model}):
+        with pytest.raises(ValueError, match="ONNX"):
+            bundle.verify_models(wrong, manifest)
+    model.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="ONNX"):
+        bundle.verify_models(entries, manifest)
 
 
 @pytest.mark.parametrize(

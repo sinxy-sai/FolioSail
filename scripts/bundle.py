@@ -1,5 +1,6 @@
-"""Assemble a local preview from the freshly tested PyInstaller stage only."""
+"""Assemble a release or preview from the freshly tested PyInstaller stage only."""
 
+import argparse
 import hashlib
 import json
 import os
@@ -19,6 +20,8 @@ REQUIRED = {
     f"{NAME}.exe",
     "foliosail-engine.exe",
     "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
     "THIRD_PARTY.md",
     "assets/foliosail.svg",
     "docs/agent-api.md",
@@ -27,6 +30,8 @@ REQUIRED = {
     "_internal/base_library.zip",
 }
 LICENSE = re.compile(r"^(licen[cs]e|copying|notice|thirdpartynotices|gnu_affero)([._-]|$)", re.I)
+MODEL_HASHES = ROOT / "third-party/pymupdf-layout-2.2.sha256"
+MODEL_DIR = "_internal/pymupdf/layout/resources/onnx/"
 
 
 def staged_files(stage):
@@ -65,7 +70,23 @@ def staged_files(stage):
         raise ValueError(f"Missing required files: {sorted(missing)}")
     if json.loads(entries["_internal/package.json"].read_text(encoding="utf-8")) != MANIFEST:
         raise ValueError("Engine manifest is stale")
+    if entries["LICENSE"].read_bytes() != (ROOT / "LICENSE").read_bytes():
+        raise ValueError("Application license is stale")
     return entries
+
+
+def verify_models(entries, manifest):
+    expected = {}
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        digest, name = line.split("  ", 1)
+        expected[MODEL_DIR + name] = digest
+    actual = {}
+    for name, path in entries.items():
+        if name.lower().endswith(".onnx"):
+            with path.open("rb") as handle:
+                actual[name] = hashlib.file_digest(handle, "sha256").hexdigest()
+    if not expected or expected != actual:
+        raise ValueError("ONNX model files differ from the reviewed upstream release")
 
 
 def go(*args):
@@ -117,6 +138,8 @@ def notices(exe):
         extra = ROOT / "third-party" / f"{package}-{version}.txt"
         if extra.is_file():
             texts.append(extra)
+        if package == "pymupdf":
+            texts.append(ROOT / "third-party/GPL-3.0-only.txt")
         only_metadata = bool(installed) and all(
             file.parts[0].endswith(".dist-info") for file in installed
         )
@@ -147,19 +170,24 @@ def notices(exe):
         add("go", module, version, (p for p in directory.iterdir() if LICENSE.match(p.name)))
 
     missing = [p["package"] for p in packages if p["review_missing_text"]]
-    print(f"Collected notices for {len(packages)} entries. Review missing texts: {missing}")
+    if missing:
+        raise ValueError(f"Missing license texts: {missing}")
+    print(f"Collected notices for {len(packages)} entries")
     return result, json.dumps(packages, ensure_ascii=False, indent=2).encode("utf-8")
 
 
-def build():
+def build(*, release=False):
     if not re.fullmatch(r"[\w][\w -]{0,47}", NAME) or not re.fullmatch(r"\d+\.\d+\.\d+", VERSION):
         raise ValueError("Check productName and version in ui/package.json")
     entries = staged_files(STAGE)
+    verify_models(entries, MODEL_HASHES)
+    entries["licenses/" + MODEL_HASHES.name] = MODEL_HASHES
     texts, index = notices(entries[f"{NAME}.exe"])
     entries.update(texts)
     out = ROOT / "dist"
     out.mkdir(exist_ok=True)
-    dest = out / f"{NAME}-{VERSION}-preview-windows-x64.zip"
+    suffix = "" if release else "-preview"
+    dest = out / f"{NAME}-{VERSION}{suffix}-windows-x64.zip"
     checksum = dest.with_suffix(".zip.sha256")
     with tempfile.TemporaryDirectory(dir=out) as folder:
         tmp = Path(folder) / dest.name
@@ -181,4 +209,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release", action="store_true", help="Use the stable release filename")
+    build(release=parser.parse_args().release)
