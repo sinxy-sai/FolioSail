@@ -1,4 +1,4 @@
-"""Command-line and JSON bridge for the Folio Windows client."""
+"""Command-line and JSON bridge for the FolioSail Windows client."""
 
 import argparse
 import contextlib

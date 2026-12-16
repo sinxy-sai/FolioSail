@@ -3,10 +3,12 @@
 import argparse
 import base64
 import json
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
 
+import pefile
 import pymupdf
 from PIL import Image
 from samples import fixtures
@@ -27,6 +29,30 @@ def verify_pdf(path, phrase):
         content = "".join(p.get_text() for p in doc)
         assert phrase in content and "BadScript" not in content, (path, content[:300])
         print(path.name, doc.page_count, phrase, flush=True)
+
+
+def check_icons(binary):
+    """Check that the PE resource preserves each original, including the small sizes."""
+    ico = (ROOT / "assets/foliosail.ico").read_bytes()
+    count = struct.unpack_from("<H", ico, 4)[0]
+    expected = set()
+    for i in range(count):
+        size, offset = struct.unpack_from("<II", ico, 6 + i * 16 + 8)
+        expected.add(ico[offset : offset + size])
+    with pefile.PE(str(binary), fast_load=True) as pe:
+        pe.parse_data_directories(
+            directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]]
+        )
+        groups = {r.id: r.directory.entries for r in pe.DIRECTORY_ENTRY_RESOURCE.entries}
+        if binary != EXE:
+            assert 3 in {entry.id for entry in groups[pefile.RESOURCE_TYPE["RT_GROUP_ICON"]]}
+        icons = [
+            item.data.struct
+            for entry in groups[pefile.RESOURCE_TYPE["RT_ICON"]]
+            for item in entry.directory.entries
+        ]
+        assert expected == {pe.get_data(i.OffsetToData, i.Size) for i in icons}, binary
+    print(binary.name, count, "embedded icons verified", flush=True)
 
 
 def check_stdio(root):
@@ -68,6 +94,7 @@ def check_stdio(root):
     results = [r["result"] for r in responses]
     assert results[0]["protocolVersion"] == "2025-06-18"
     assert results[0]["serverInfo"]["version"] == PRODUCT["version"]
+    assert results[0]["serverInfo"]["title"] == PRODUCT["productName"]
     assert len(results[1]["tools"]) == 5
     assert not any(r.get("isError") for r in results)
     assert base64.b64decode(results[4]["content"][0]["data"]).startswith(b"\x89PNG")
@@ -77,8 +104,10 @@ def check_stdio(root):
 
 
 def test_all(root):
-    assert EXE.with_name(PRODUCT["productName"] + ".exe").is_file()
-    assert run("doctor")["version"] == PRODUCT["version"]
+    check_icons(EXE.with_name(PRODUCT["productName"] + ".exe"))
+    check_icons(EXE)
+    device = run("doctor")
+    assert device["name"] == PRODUCT["productName"] and device["version"] == PRODUCT["version"]
     fixtures(root)
     check_stdio(root)
     for filename, phrase in [
@@ -155,6 +184,7 @@ def check_paper(root):
                 assert len(doc) == (4 if fmt == "bilingual" else 2)
                 assert "p0002" in doc[-1].get_text()
                 assert doc.metadata["creator"] == PRODUCT["productName"]
+                assert PRODUCT["productName"] in doc[-1].get_text()
                 if fmt == "bilingual":
                     assert "Local document processing" in doc[0].get_text()
                     assert "Another page" in doc[2].get_text()

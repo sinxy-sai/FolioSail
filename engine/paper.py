@@ -106,7 +106,7 @@ def export(project, fmt="pdf", out="", draft=False):
         md.append(f"## 原文第 {n} 页")
         notice = "草稿 · 含未译内容" if draft else "简体中文译本"
         markup.append(
-            f'<section class="sheet"><header><strong>{html.escape(NAME.upper())}</strong><div class="name">{html.escape(name)}</div>'
+            f'<section class="sheet"><header><strong>{html.escape(NAME)}</strong><div class="name">{html.escape(name)}</div>'
             f'<span>{notice}</span></header><div class="viewport"><div class="flow">'
         )
         for b in p["blocks"]:

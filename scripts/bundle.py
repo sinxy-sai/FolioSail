@@ -20,6 +20,7 @@ REQUIRED = {
     "folio-cli.exe",
     "README.md",
     "THIRD_PARTY.md",
+    "assets/foliosail.svg",
     "docs/agent-api.md",
     "docs/building.md",
     "_internal/package.json",

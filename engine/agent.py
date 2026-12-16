@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from files import asset, json_data, save_json
-from product import VERSION
+from product import NAME, VERSION
 from project import Project
 
 SCHEMA = {
@@ -217,7 +217,7 @@ def handle(root, msg):
         return {
             "protocolVersion": v if v in allowed else allowed[-1],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "folio", "version": VERSION},
+            "serverInfo": {"name": "folio", "title": NAME, "version": VERSION},
         }
     if method == "ping":
         return {}

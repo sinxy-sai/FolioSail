@@ -1,12 +1,12 @@
+// Generate the Windows resources consumed by Go and the Wails title bar.
 package main
 
 import (
-	"image"
-	"image/color"
-	"math"
+	"encoding/json"
 	"os"
 
 	"github.com/tc-hib/winres"
+	"github.com/tc-hib/winres/version"
 )
 
 func must(err error) {
@@ -16,30 +16,33 @@ func must(err error) {
 }
 
 func main() {
-	pic := image.NewNRGBA(image.Rect(0, 0, 512, 512))
-	for i := 0; i < 512; i++ {
-		for j := 0; j < 512; j++ {
-			x, y := float64(i)/8, float64(j)/8
-			if math.Hypot(math.Max(0, math.Abs(x-32)-17), math.Max(0, math.Abs(y-32)-17)) > 13 {
-				continue
-			}
-			c := color.NRGBA{uint8(105 - y*.42), uint8(94 - y*.47), uint8(240 - y*.60), 255}
-			u := x + .14*(y-32)
-			if u > 19 && u < 28 && y > 15 && y < 49 || u >= 28 && u < 45 && y > 15 && y < 23 {
-				c = color.NRGBA{255, 255, 255, 255}
-			}
-			if u > 30.5 && u < 41.5 && y > 29 && y < 36.5 {
-				c = color.NRGBA{173, 247, 221, 255}
-			}
-			pic.SetNRGBA(i, j, c)
-		}
+	manifest, err := os.ReadFile("ui/package.json")
+	must(err)
+	var product struct {
+		Name    string `json:"productName"`
+		Version string `json:"version"`
 	}
-	icon, err := winres.NewIconFromResizedImage(pic, []int{16, 20, 24, 32, 40, 48, 64, 128, 256})
+	must(json.Unmarshal(manifest, &product))
+
+	// Preserve all hand-tuned sizes from the supplied ICO. Wails uses group 3.
+	source, err := os.Open("assets/foliosail.ico")
 	must(err)
-	rs := winres.ResourceSet{}
+	icon, err := winres.LoadICO(source)
+	must(err)
+	must(source.Close())
+	var rs winres.ResourceSet
 	must(rs.SetIcon(winres.ID(3), icon))
-	f, err := os.Create("icon_windows_amd64.syso")
+
+	var details version.Info
+	must(details.Set(version.LangDefault, version.ProductName, product.Name))
+	must(details.Set(version.LangDefault, version.FileDescription, product.Name))
+	must(details.Set(version.LangDefault, version.OriginalFilename, product.Name+".exe"))
+	details.SetProductVersion(product.Version)
+	details.SetFileVersion(product.Version)
+	rs.SetVersionInfo(details)
+
+	out, err := os.Create("icon_windows_amd64.syso")
 	must(err)
-	must(rs.WriteObject(f, winres.ArchAMD64))
-	must(f.Close())
+	must(rs.WriteObject(out, winres.ArchAMD64))
+	must(out.Close())
 }

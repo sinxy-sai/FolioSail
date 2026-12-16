@@ -14,7 +14,7 @@ go mod verify
 .\package.ps1
 ~~~
 
-双击 `dist\Folio\Folio.exe`。首次构建需要联网安装依赖，构建脚本会先生成前端静态资源，再编译 Go 桌面程序。单独运行 `go build` 前需先执行 `npm.cmd --prefix ui run build`，否则嵌入目录不存在。可在当前终端按需设置 `UV_DEFAULT_INDEX` 和 `npm_config_registry` 选择镜像。
+双击 `dist\FolioSail\FolioSail.exe`。首次构建需要联网安装依赖，构建脚本会先生成前端静态资源，再编译 Go 桌面程序。单独运行 `go build` 前需先执行 `npm.cmd --prefix ui run build`，否则嵌入目录不存在。可在当前终端按需设置 `UV_DEFAULT_INDEX` 和 `npm_config_registry` 选择镜像。
 
 - `.\package.ps1 -DesktopOnly` 重建 Vue 界面、图标和 Windows 程序。
 - `.\package.ps1 -EngineOnly` 重建 Python 引擎。单独运行引擎可用 `.\.venv\Scripts\python.exe engine\folio-cli.py --help`。
@@ -32,7 +32,7 @@ go mod verify
 校验下载的预览包时，请将文件路径换成实际版本，并通过可信渠道取得校验文件。
 
 ~~~powershell
-$file = '.\dist\Folio-0.1.0-preview-windows-x64.zip'
+$file = '.\dist\FolioSail-0.1.0-preview-windows-x64.zip'
 $expected = (Get-Content -LiteralPath "$file.sha256" -Raw).Split(' ')[0]
 if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
     throw 'Checksum mismatch'
@@ -42,7 +42,7 @@ if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
 ## 发布前核对
 
 - [ ] 在 `ui/package.json` 确认 `productName` 与 `version`。使用 `npm.cmd --prefix ui version patch --no-git-tag-version` 等命令更新版本时，同时核对锁文件。名称决定窗口标题、界面、程序名、译本页眉与元数据。更新文档里的示例名。
-- [ ] 确认 `cmd/icon/main.go` 的 Windows 图标和 `ui/src/App.vue` 侧栏标志。`.folio` 扩展名、`folio.paper/1` 数据格式、`folio-cli.exe` 和 MCP 工具名是已有工程和脚本的接口，改显示名时保留兼容性。
+- [ ] 核对 Windows 程序图标、侧栏小图标及说明页标志。图标源文件均位于 `assets/`，分别采用 FolioSail A4 的浅色 ICO、明暗小尺寸 SVG 和自适应 SVG。`.folio` 扩展名、`folio.paper/1` 数据格式、`folio-cli.exe` 和 MCP 工具名是已有工程和脚本的接口，改显示名时保留兼容性。
 - [ ] 确认项目许可证和 [第三方依赖](../THIRD_PARTY.md) 的分发方式。核对 `licenses/index.json`，补齐缺失的声明和所需的对应源代码。确认发布版本的签名状态。
 - [ ] 检查 Git 历史及提交邮箱，确认没有私有样本、译文、令牌或本机配置。检查 ZIP 中的程序、文档、运行时和依赖声明。
 - [ ] 在独立 Windows 环境解压测试，核对中文路径、拖入多张图片、静态 HTML 排版、论文续译和双语导出。如需实测 Codex，使用可发送的非敏感文档并确认账号额度。

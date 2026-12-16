@@ -8,12 +8,12 @@ from PIL import Image, ImageDraw
 
 
 def write_book(dest):
-    body = "<html><body><h1>Folio book</h1><p>Local ebook test. 电子书正文。</p></body></html>".encode()
+    body = "<html><body><h1>Sample book</h1><p>Local ebook test. 电子书正文。</p></body></html>".encode()
     pdb = bytearray(78)
-    pdb[:5] = b"Folio"
+    pdb[:6] = b"Sample"
     pdb[60:68] = b"BOOKMOBI"
     struct.pack_into(">H", pdb, 76, 2)
-    title = b"Folio test"
+    title = b"Sample book"
     palm = struct.pack(">HHIHHHH", 1, 0, len(body), 1, 4096, 0, 0)
     mobi = bytearray(232)
     struct.pack_into(">4sIIIII", mobi, 0, b"MOBI", 232, 2, 65001, 707, 6)
@@ -39,7 +39,7 @@ def fixtures(dest):
     img.save(dest / "图 1.png")
     img.convert("RGB").save(dest / "picture.jpg")
     (dest / "文稿.md").write_text(
-        """# Folio 笔记
+        """# 测试笔记
 
 文档转换测试。English and **中文**.
 

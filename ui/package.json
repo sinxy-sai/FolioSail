@@ -1,6 +1,6 @@
 {
-  "name": "folio-desktop",
-  "productName": "Folio",
+  "name": "foliosail-desktop",
+  "productName": "FolioSail",
   "version": "0.1.0",
   "private": true,
   "type": "module",

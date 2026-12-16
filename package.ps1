@@ -35,6 +35,7 @@ if (!$DesktopOnly) {
         '--noconfirm', '--onedir', '--console', '--noupx', '--log-level', 'WARN',
         '--distpath', 'build\stage', '--workpath', 'build\freeze', '--specpath', 'build',
         '--add-data', "$PSScriptRoot\ui\package.json:.",
+        '--icon', "$PSScriptRoot\assets\foliosail.ico",
         '--hidden-import', 'pymupdf.layout', '--collect-data', 'pymupdf.layout',
         '--collect-data', 'latex2mathml', '--collect-data', 'mammoth',
         '--collect-binaries', 'onnxruntime',
@@ -58,7 +59,8 @@ if (!$EngineOnly) {
     if ($LASTEXITCODE) { throw 'Desktop build failed.' }
 }
 Copy-Item -LiteralPath 'README.md', 'THIRD_PARTY.md' -Destination $release -Force
-New-Item -ItemType Directory -Force -Path "$release\docs" | Out-Null
+New-Item -ItemType Directory -Force -Path "$release\docs", "$release\assets" | Out-Null
+Copy-Item -LiteralPath 'assets\foliosail.svg' -Destination "$release\assets" -Force
 Copy-Item -LiteralPath 'docs\agent-api.md', 'docs\building.md' -Destination "$release\docs" -Force
 if ($Preview) {
     go vet -mod=readonly -tags 'desktop,production' ./...

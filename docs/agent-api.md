@@ -1,10 +1,12 @@
 # 命令行与 Agent 接入
 
-Folio 将论文保存为本机目录。外部 Agent 读取页面与图像后提交带编号的译文，客户端负责更新进度、校验和排版。也可以从 [桌面界面](../README.md) 手动校对。
+FolioSail 将论文保存为本机目录。外部 Agent 读取页面与图像后提交带编号的译文，客户端负责更新进度、校验和排版。也可以从 [桌面界面](../README.md) 手动校对。
 
 ## 读取与回填
 
-以下 PowerShell 7 示例从与 `Folio.exe` 同一目录运行。将 `D:\papers` 替换为实际目录。命令成功时在标准输出返回 UTF-8 JSON，进度和错误写到标准错误。页码从 1 开始。
+新版保留 `folio-cli.exe`、`.folio` 工程格式及 MCP 工具名。若程序目录改变，请同步更新已有配置中的可执行文件路径。
+
+以下 PowerShell 7 示例从与 `FolioSail.exe` 同一目录运行。将 `D:\papers` 替换为实际目录。命令成功时在标准输出返回 UTF-8 JSON，进度和错误写到标准错误。页码从 1 开始。
 
 ~~~powershell
 $cli = '.\folio-cli.exe'
@@ -45,11 +47,11 @@ $p = 'D:\papers\paper.folio'
 
 ## MCP 标准输入输出
 
-在「Agent 接口」可复制已填好绝对路径的 JSON 配置。对于用 TOML 配置的客户端，可按下方示意填写，使用实际的两个本机绝对路径。Folio 不会代为修改任何客户端配置。
+在「Agent 接口」可复制已填好绝对路径的 JSON 配置。对于用 TOML 配置的客户端，可按下方示意填写，使用实际的两个本机绝对路径。FolioSail 不会代为修改任何客户端配置。
 
 ~~~toml
 [mcp_servers.folio]
-command = 'D:\Apps\Folio\folio-cli.exe'
+command = 'D:\Apps\FolioSail\folio-cli.exe'
 args = ['mcp', 'D:\papers\paper.folio']
 ~~~
 

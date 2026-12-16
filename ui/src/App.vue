@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { productName, version } from '../package.json'
+import lightIcon from '../../assets/foliosail-small-light.svg'
+import darkIcon from '../../assets/foliosail-small-dark.svg'
 import {
   ArrowRightLeft,
   Languages,
@@ -554,11 +556,11 @@ onMounted(async () => {
   <div class="layout">
     <aside>
       <div class="brand">
-        <svg width="37" height="37" viewBox="0 0 64 64">
-          <rect width="60" height="60" x="2" y="2" rx="15" fill="#6357dd" />
-          <path fill="white" d="M21 15H47L46 23H29L25 49H16Z" />
-          <path fill="#a8f3d7" d="M31 29H42L41 37H30Z" /></svg
-        >{{ productName }}
+        <picture>
+          <source media="(prefers-color-scheme: dark)" :srcset="darkIcon" />
+          <img :src="lightIcon" width="42" height="42" alt="" draggable="false" />
+        </picture>
+        <span>{{ productName }}</span>
       </div>
       <div class="kicker">工作台</div>
       <nav>

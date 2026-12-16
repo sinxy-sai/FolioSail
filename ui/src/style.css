@@ -155,10 +155,15 @@ aside {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.9px;
-  margin: 32px 11px 37px;
+  letter-spacing: -0.8px;
+  white-space: nowrap;
+  margin: 30px 8px 34px;
+}
+.brand img {
+  display: block;
+  filter: drop-shadow(0 2px 4px rgb(25 29 44 / 12%));
 }
 .kicker {
   font-weight: 500;
@@ -963,6 +968,15 @@ textarea:focus {
   aside {
     width: 174px;
     padding: 0 11px;
+  }
+  .brand {
+    font-size: 21px;
+    margin-inline: 5px;
+    gap: 8px;
+  }
+  .brand img {
+    width: 36px;
+    height: 36px;
   }
   .tile {
     gap: 6px;

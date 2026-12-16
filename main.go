@@ -216,6 +216,22 @@ func (a *App) beforeClose(ctx context.Context) bool {
 	return true
 }
 
+// WebView2 normally keys the profile by executable name. Keep existing settings
+// and recent projects when upgrading, without copying or moving user data.
+func webviewProfile() string {
+	root := os.Getenv("APPDATA")
+	if root == "" {
+		return ""
+	}
+	for _, exe := range []string{product.Name + ".exe", "Folio.exe"} {
+		dir := filepath.Join(root, exe)
+		if info, err := os.Stat(filepath.Join(dir, "EBWebView")); err == nil && info.IsDir() {
+			return dir
+		}
+	}
+	return ""
+}
+
 func main() {
 	if err := json.Unmarshal(manifest, &product); err != nil || product.Name == "" {
 		panic("missing productName in ui/package.json")
@@ -231,7 +247,7 @@ func main() {
 		AssetServer:      &assetserver.Options{Assets: assets}, OnStartup: app.startup, OnBeforeClose: app.beforeClose,
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		Bind:        []interface{}{app},
-		Windows:     &windows.Options{Theme: windows.Light},
+		Windows:     &windows.Options{Theme: windows.Light, WebviewUserDataPath: webviewProfile()},
 	})
 	if err != nil {
 		println(err.Error())
