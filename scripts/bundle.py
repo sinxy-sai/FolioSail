@@ -24,6 +24,7 @@ REQUIRED = {
     "CHANGELOG.md",
     "THIRD_PARTY.md",
     "assets/foliosail.svg",
+    "assets/home.png",
     "docs/agent-api.md",
     "docs/building.md",
     "_internal/package.json",

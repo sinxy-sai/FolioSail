@@ -34,4 +34,4 @@ Edge、Chrome、WebView2 Runtime 和 Codex CLI 由用户环境提供，不随发
 
 ## 发行包内的声明
 
-`.\package.ps1 -Release` 在 ZIP 的 `licenses` 中汇总许可与告知文件。Python 清单覆盖完整锁定环境，可能含仅参与构建或测试的工具。Go 模块根据成品的构建信息识别。前端清单包括 Vue 运行时和图标库。FolioSail 的[对应源码及构建脚本](https://github.com/sinxy-sai/FolioSail/tree/v0.1.0)与上游组件可以分别获取。
+`.\package.ps1 -Release` 在 ZIP 的 `licenses` 中汇总许可与告知文件。Python 清单覆盖完整锁定环境，可能含仅参与构建或测试的工具。Go 模块根据成品的构建信息识别。前端清单包括 Vue 运行时和图标库。FolioSail 的[对应源码及构建脚本](https://github.com/sinxy-sai/FolioSail/tree/v0.2.0)与上游组件可以分别获取。

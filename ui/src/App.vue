@@ -2,35 +2,26 @@
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { productName, version, license } from '../package.json'
 import licenseText from '../../LICENSE?raw'
-import lightIcon from '../../assets/foliosail-small-light.svg'
-import darkIcon from '../../assets/foliosail-small-dark.svg'
+import PixelBrand from './PixelBrand.vue'
+import FileGlyph from './FileGlyph.vue'
+import HarborScene from './HarborScene.vue'
+import PixelIcon from './PixelIcon.vue'
 import {
   ArrowRightLeft,
-  Languages,
-  History,
   FolderOpen,
   Folder,
   Plus,
   ArrowRight,
   ChevronRight,
   ChevronLeft,
-  FileText,
-  Settings2,
-  Image as ImageIcon,
-  FileCode2,
-  BookOpen,
-  FileType2,
   Check,
   CheckCircle2,
-  Layers,
   Download,
   Trash2,
   X,
   RotateCw,
-  Terminal,
   Copy,
   ChevronDown,
-  Library,
   ExternalLink,
   Sparkles,
   LoaderCircle,
@@ -40,7 +31,6 @@ import {
   Save,
   Maximize2,
   Import,
-  FileDown,
   BookMarked,
   MoveUp,
   MoveDown,
@@ -65,20 +55,28 @@ import {
 type View = 'convert' | 'paper' | 'history'
 type Modal = '' | 'settings' | 'agent' | 'export' | 'confirm' | 'glossary' | 'preview' | 'discard'
 const nav = [
-  { key: 'convert', label: '格式转换', icon: ArrowRightLeft },
-  { key: 'paper', label: '论文翻译', icon: Languages },
-  { key: 'history', label: '最近记录', icon: History },
+  { key: 'convert', label: '格式转换', icon: 'swap' },
+  { key: 'paper', label: '论文翻译', icon: 'book' },
+  { key: 'history', label: '最近记录', icon: 'time' },
 ] as const
 const tools = [
-  { src: 'MD', to: 'PDF', icon: FileType2, kind: 'md', color: 'violet' },
-  { src: 'PNG', to: 'PDF', icon: ImageIcon, kind: 'png', color: 'sky' },
-  { src: 'PNG', to: 'JPEG', icon: ArrowRightLeft, kind: 'image', color: 'mint' },
-  { src: 'MD', to: 'HTML', icon: FileCode2, kind: 'md', color: 'orange' },
-  { src: 'DOCX', to: 'PDF', icon: FileText, kind: 'docx', color: 'blue' },
-  { src: 'MOBI', to: 'PDF', icon: BookOpen, kind: 'mobi', color: 'rose' },
-  { src: 'HTML', to: 'PDF', icon: FileCode2, kind: 'html', color: 'orange' },
-  { src: 'JPEG', to: 'PDF', icon: ImageIcon, kind: 'jpeg', color: 'sky' },
+  { src: 'MD', to: 'PDF', kind: 'md', color: 'lemon' },
+  { src: 'PNG', to: 'PDF', kind: 'png', color: 'mint' },
+  { src: 'PNG', to: 'JPEG', kind: 'image', color: 'pink' },
+  { src: 'MD', to: 'HTML', kind: 'md', color: 'lilac' },
+  { src: 'DOCX', to: 'PDF', kind: 'docx', color: 'sky' },
+  { src: 'MOBI', to: 'PDF', kind: 'mobi', color: 'apricot' },
+  { src: 'HTML', to: 'PDF', kind: 'html', color: 'lime' },
+  { src: 'JPEG', to: 'PDF', kind: 'jpeg', color: 'melon' },
 ]
+const types = ['全部', '文档', '图片'] as const
+const category = ref<(typeof types)[number]>('全部')
+const visibleTools = computed(() =>
+  tools.filter(({ kind }) => {
+    const image = ['png', 'image', 'jpeg'].includes(kind)
+    return category.value === '全部' || (category.value === '图片' ? image : !image)
+  }),
+)
 const view = ref<View>('convert'),
   modal = ref<Modal>(''),
   busy = ref(''),
@@ -119,6 +117,11 @@ const pic = ref(''),
   dropped = ref(false),
   step = ref(''),
   filter = ref(false)
+const query = ref('')
+const matchingHistory = computed(() => {
+  const key = query.value.trim().toLowerCase()
+  return history.value.filter((h) => !key || (h.name + ' ' + h.type).toLowerCase().includes(key))
+})
 const projects = computed(() => history.value.filter((e) => e.project).slice(0, 5))
 const edits = computed(
   () => page.value?.blocks.filter((b) => b.translate && rows.value[b.id] !== b.translation) || [],
@@ -221,6 +224,10 @@ async function work(title: string, fn: () => Promise<void>) {
   }
 }
 function go(v: View) {
+  if (view.value !== v) {
+    query.value = ''
+    toast.value = ''
+  }
   view.value = v
   error.value = ''
   modal.value = ''
@@ -307,6 +314,7 @@ function resetResults() {
   queue.value.forEach(resetResult)
 }
 function clearHistory() {
+  query.value = ''
   history.value = []
   modal.value = ''
 }
@@ -520,9 +528,42 @@ watch(
     latest.value = undefined
   },
 )
+const dialog = ref<HTMLElement>()
+let previousFocus: HTMLElement | undefined
+watch(modal, async (next, old) => {
+  if (!next) {
+    await nextTick()
+    previousFocus?.focus({ preventScroll: true })
+    previousFocus = undefined
+    return
+  }
+  toast.value = ''
+  if (!old) previousFocus = document.activeElement as HTMLElement
+  await nextTick()
+  dialog.value?.focus({ preventScroll: true })
+})
 onMounted(async () => {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') modal.value = ''
+    if (e.key === 'Tab' && dialog.value) {
+      const controls = Array.from(
+        dialog.value.querySelectorAll<HTMLElement>(
+          'button:enabled, summary, input:enabled, textarea:enabled, [tabindex="0"]',
+        ),
+      ).filter((el) => el.getClientRects().length)
+      if (
+        (e.shiftKey && (document.activeElement === controls[0] || document.activeElement === dialog.value)) ||
+        (!e.shiftKey && document.activeElement === controls.at(-1))
+      ) {
+        e.preventDefault()
+        controls[e.shiftKey ? controls.length - 1 : 0]?.focus()
+      }
+    }
+    if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'o') {
+      e.preventDefault()
+      if (!modal.value && !busy.value && (view.value !== 'paper' || allowChange()))
+        void pick(view.value === 'paper' ? 'pdf' : 'source')
+    }
     if (e.ctrlKey && e.key === 's' && view.value === 'paper') {
       e.preventDefault()
       if (modal.value === 'glossary') save(true)
@@ -559,48 +600,37 @@ onMounted(async () => {
 })
 </script>
 <template>
-  <div class="layout">
-    <aside>
-      <div class="brand">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" :srcset="darkIcon" />
-          <img :src="lightIcon" width="42" height="42" alt="" draggable="false" />
-        </picture>
-        <span>{{ productName }}</span>
-      </div>
-      <div class="kicker">工作台</div>
-      <nav>
-        <button v-for="t in nav" :key="t.key" :class="{ active: view === t.key }" @click="go(t.key)">
-          <component :is="t.icon" :size="18" />{{ t.label }}
-          <span class="number" v-if="t.key === 'convert' && queue.length">{{ queue.length }}</span>
-          <span class="dot" v-if="t.key === 'paper' && edits.length"></span>
+  <div class="layout" :class="'mode-' + view">
+    <header class="masthead">
+      <div class="mast-inner">
+        <button class="brand" @click="go('convert')" :aria-label="productName + ' · 格式转换'">
+          <PixelBrand />
         </button>
-      </nav>
-      <div v-if="projects.length" class="recent">
-        <div class="kicker">最近的论文</div>
-        <button
-          v-for="p in projects.slice(0, 3)"
-          :key="p.path"
-          :title="p.name"
-          :disabled="!!busy"
-          @click="openProject(p.path)"
-        >
-          <FileText :size="15" /><span class="ellipsis">{{ p.name }}</span>
-        </button>
+        <nav aria-label="主要功能">
+          <button
+            v-for="t in nav"
+            :key="t.key"
+            :aria-current="view === t.key ? 'page' : undefined"
+            @click="go(t.key)"
+          >
+            <PixelIcon :name="t.icon" />{{ t.label }}
+            <span class="number" v-if="t.key === 'convert' && queue.length">{{ queue.length }}</span>
+            <span class="edit-dot" v-if="t.key === 'paper' && edits.length" title="有未保存的译文"></span>
+          </button>
+        </nav>
+        <div class="utilities">
+          <button class="agent-link" @click="modal = 'agent'"><PixelIcon name="terminal" />Agent 接口</button>
+          <button class="settings" aria-label="偏好设置" title="偏好设置" @click="modal = 'settings'">
+            <PixelIcon name="gear" />
+          </button>
+        </div>
       </div>
-      <div class="spacer"></div>
-      <button class="side-action" @click="modal = 'agent'"><Terminal />Agent 接口</button>
-      <button class="side-action" @click="modal = 'settings'"><Settings2 />偏好设置</button>
-      <div class="side-foot">
-        <span class="status-dot" :class="{ off: !device.engine }"></span
-        >{{ device.engine ? '本地引擎就绪' : '检查本地引擎' }}<small>v{{ version }}</small>
-      </div>
-    </aside>
+    </header>
     <main>
-      <div v-if="error" class="errbar">
+      <div v-if="error" class="errbar" role="alert">
         <AlertCircle />{{ error }}<button class="icon" @click="error = ''"><X /></button>
       </div>
-      <div v-if="busy" class="notice">
+      <div v-if="busy" class="notice" role="status">
         <LoaderCircle class="spin" />{{ busy }} <b>{{ step }}</b>
         <button
           v-if="busy.startsWith('Codex') && whole"
@@ -611,118 +641,57 @@ onMounted(async () => {
           <Pause />{{ stop ? '本页完成后暂停' : '暂停' }}
         </button>
       </div>
-      <section v-if="view === 'convert'" class="screen">
-        <div class="top">
-          <div>
-            <h1>格式转换</h1>
-            <p>文档与图片批量转换，源文件始终保留。</p>
-          </div>
-          <button class="link" @click="go('history')"><History />最近记录<ChevronRight /></button>
-        </div>
+      <section v-if="view === 'convert'" class="screen" :class="{ dashboard: !queue.length }">
         <template v-if="!queue.length">
-          <div
-            class="hero"
-            @click="pick()"
-            tabindex="0"
-            @keydown.enter.self="pick()"
-            role="button"
-            aria-label="添加文件"
-          >
-            <div class="art">
-              <svg width="152" height="94" viewBox="0 0 170 102" aria-hidden="true">
-                <ellipse cx="85" cy="88" rx="60" ry="6" fill="#dedcf8" />
-                <g transform="rotate(-16 55 56)">
-                  <rect
-                    x="27"
-                    y="25"
-                    width="50"
-                    height="59"
-                    rx="8"
-                    fill="#e5f6fa"
-                    stroke="#93cdde"
-                    stroke-width="1.5"
-                  />
-                  <circle cx="41" cy="41" r="6" fill="#6ebfda" />
-                  <path d="M32 68L47 52L55 61L62 56L72 67V72H32Z" fill="#73c2d5" />
-                </g>
-                <g transform="rotate(16 115 55)">
-                  <rect
-                    x="93"
-                    y="22"
-                    width="50"
-                    height="61"
-                    rx="8"
-                    fill="#ffefdf"
-                    stroke="#f3ba84"
-                    stroke-width="1.5"
-                  />
-                  <path
-                    d="M106 40H132M106 49H130M106 58H125"
-                    stroke="#e8a771"
-                    stroke-width="4"
-                    stroke-linecap="round"
-                  />
-                </g>
-                <path
-                  d="M67 7H99L116 24V79Q116 88 107 88H67Q57 88 57 79V17Q57 7 67 7"
-                  fill="#7062ea"
-                  stroke="#5649cf"
-                  stroke-width="1.5"
-                />
-                <path d="M99 7V18Q99 24 106 24H116" fill="#c7c1ff" />
-                <path
-                  d="M73 43H99L92 36M100 56H74L81 63"
-                  fill="none"
-                  stroke="white"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="4"
-                />
-                <path
-                  d="M15 13v12M9 19h12M148 6v9M144 10h8"
-                  stroke="#a69bed"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                />
-                <circle cx="156" cy="60" r="3" fill="#9185ee" />
-              </svg>
-            </div>
-            <h2>拖放文件到这里</h2>
-            <span class="soft">可同时添加多个文件，拖入 PDF 可直接创建翻译工程</span>
-            <button class="primary" :disabled="!!busy" @click.stop="pick()"><Plus />选择文件</button>
-          </div>
+          <button class="hero" :disabled="!!busy" @click="pick()" aria-label="选择文件，可拖入文件">
+            <HarborScene />
+            <span class="intro">
+              <span class="hero-title">拖放文件到这里</span>
+              <span class="hero-caption">支持批量转换文档与图片，拖入 PDF 即可翻译论文</span>
+              <span class="primary choose"> <PixelIcon name="plus" />选择文件<kbd>Ctrl + O</kbd> </span>
+            </span>
+          </button>
           <div class="section-heading">
-            <h3>快捷转换</h3>
-            <span>选择格式并添加文件</span>
+            <h1><PixelIcon name="bolt" />快捷转换</h1>
+            <div class="tabs" role="group" aria-label="按文件类型筛选">
+              <button
+                v-for="type in types"
+                :key="type"
+                :aria-pressed="category === type"
+                @click="category = type"
+              >
+                {{ type }}
+              </button>
+            </div>
           </div>
           <div class="quick">
             <button
-              v-for="item in tools"
+              v-for="item in visibleTools"
               :key="item.kind + item.to"
-              class="tile"
+              :class="['tile', item.color]"
               :disabled="!!busy"
+              :aria-label="item.src + (item.kind === 'image' ? ' 与 ' + item.to + ' 互转' : ' 转 ' + item.to)"
               @click="pick(item.kind, item.to.toLowerCase())"
             >
-              <i :class="item.color"><component :is="item.icon" /></i>{{ item.src
-              }}<ArrowRightLeft v-if="item.kind === 'image'" class="arrow" /><ArrowRight
-                v-else
-                class="arrow"
-              />{{ item.to }}
+              <FileGlyph :kind="item.kind" />
+              <span class="pair">
+                {{ item.src }}<PixelIcon :name="item.kind === 'image' ? 'swap' : 'arrow'" />{{ item.to }}
+              </span>
             </button>
           </div>
         </template>
         <template v-else>
-          <div class="row controls">
-            <b>转换队列 · {{ queue.length }}</b
-            ><button class="link" @click="resetQueue" :disabled="!!busy"><Trash2 />清空</button>
+          <div class="row controls top">
+            <h1>
+              <PixelIcon name="swap" />转换队列 <span class="count">{{ queue.length }}</span>
+            </h1>
             <div class="spacer"></div>
-            <button class="secondary" @click="pick()" :disabled="!!busy"><Plus />继续添加</button>
+            <button class="link" @click="resetQueue" :disabled="!!busy"><Trash2 />清空队列</button>
+            <button class="primary" @click="pick()" :disabled="!!busy"><Plus />继续添加</button>
           </div>
           <div class="queue">
-            <div v-for="(f, i) in queue" :key="i" class="file">
-              <i class="violet"
-                ><ImageIcon v-if="['png', 'jpg', 'jpeg'].includes(ext(f.path))" /><FileText v-else
-              /></i>
+            <div v-for="(f, i) in queue" :key="i" class="file" :class="f.state">
+              <FileGlyph :kind="ext(f.path) === 'jpg' ? 'jpeg' : ext(f.path)" />
               <div class="filename">
                 <b class="ellipsis" :title="f.path">{{ f.name }}</b>
                 <small v-if="f.error" class="danger">{{ f.error }}</small>
@@ -732,13 +701,20 @@ onMounted(async () => {
                 <small v-else>{{ size(f.size) }}　·　{{ ext(f.path).toUpperCase() }}</small>
               </div>
               <template v-if="merge"
-                ><button class="icon" :disabled="!i || !!busy" @click="reorder(i, -1)"><MoveUp /></button
-                ><button class="icon" :disabled="i === queue.length - 1 || !!busy" @click="reorder(i, 1)">
+                ><button class="icon" aria-label="上移" :disabled="!i || !!busy" @click="reorder(i, -1)">
+                  <MoveUp /></button
+                ><button
+                  class="icon"
+                  aria-label="下移"
+                  :disabled="i === queue.length - 1 || !!busy"
+                  @click="reorder(i, 1)"
+                >
                   <MoveDown /></button
               ></template>
               <template v-else
                 ><ArrowRight class="muted" /><select
                   v-model="f.target"
+                  :aria-label="f.name + ' 的目标格式'"
                   :disabled="!!busy"
                   @change="resetResult(f)"
                 >
@@ -761,7 +737,7 @@ onMounted(async () => {
               <button class="icon" title="从队列移除" :disabled="!!busy" @click="removeAt(i)"><X /></button>
             </div>
           </div>
-          <div class="row controls">
+          <div class="row controls queue-actions">
             <label v-if="canMerge"
               ><input type="checkbox" v-model="merge" :disabled="!!busy" />按顺序合并为一个 PDF</label
             >
@@ -772,69 +748,65 @@ onMounted(async () => {
             </button>
           </div>
         </template>
-        <div class="destination">
-          <Folder /><label>输出目录</label
-          ><button class="path ellipsis" :title="out" :disabled="!!busy" @click="pick('folder')">
-            {{ out || '与源文件相同' }}
-          </button>
-          <button v-if="out" class="icon" @click="out = ''" title="恢复默认" :disabled="!!busy">
-            <RotateCw /></button
-          ><button class="link" @click="pick('folder')" :disabled="!!busy">更改</button>
-        </div>
       </section>
-      <section v-else-if="view === 'paper' && !project" class="screen">
-        <div class="top">
-          <div>
-            <h1>论文翻译</h1>
-            <p>从英文 PDF 提取文字和图表，翻译后生成中文或双语文档。</p>
+      <section v-else-if="view === 'paper' && !project" class="screen paper-home">
+        <div class="hero paper-hero">
+          <HarborScene dusk />
+          <div class="intro">
+            <h1 class="hero-title">拖入一篇英文论文</h1>
+            <p class="hero-caption">本地解析 PDF，保留图表与公式，逐页翻译校对</p>
+            <div class="row">
+              <button class="primary choose" :disabled="!!busy" @click="pick('pdf')" title="Ctrl + O">
+                <PixelIcon name="plus" />选择 PDF
+              </button>
+              <button class="secondary choose" :disabled="!!busy" @click="pick('project')">
+                <PixelIcon name="folder" />打开工程
+              </button>
+            </div>
           </div>
-          <button class="secondary" @click="pick('project')" :disabled="!!busy">
-            <FolderOpen />打开工程
-          </button>
         </div>
-        <div
-          class="hero paper-hero"
-          tabindex="0"
-          role="button"
-          @click="pick('pdf')"
-          @keydown.enter.self="pick('pdf')"
-        >
-          <div class="doc-art">
-            <div>A</div>
-            <div>文</div>
-            <Sparkles />
+        <template v-if="projects.length">
+          <div class="section-heading">
+            <h1><PixelIcon name="book" />继续翻译</h1>
+            <button class="link" @click="go('history')">全部记录<ChevronRight /></button>
           </div>
-          <h2>拖入一篇英文论文</h2>
-          <span class="soft">先在本地解析 PDF，翻译时再连接 Codex</span>
-          <button class="primary" :disabled="!!busy" @click.stop="pick('pdf')"><Plus />选择 PDF</button>
-        </div>
-        <template v-if="projects.length"
-          ><div class="section-heading"><h3>继续翻译</h3></div>
-          <button
-            v-for="p in projects.slice(0, 3)"
-            :key="p.path"
-            class="file recent-row"
-            :disabled="!!busy"
-            @click="openProject(p.path)"
-          >
-            <i class="violet"><FileText /></i><span class="ellipsis">{{ p.name }}</span>
-            <div class="spacer"></div>
-            <ChevronRight /></button
-        ></template>
-        <template v-else
-          ><div class="section-heading"><h3>从论文到译本</h3></div>
+          <div class="paper-recents">
+            <button
+              v-for="p in projects.slice(0, 3)"
+              :key="p.path"
+              :title="p.path"
+              class="file recent-row"
+              :disabled="!!busy"
+              @click="openProject(p.path)"
+            >
+              <FileGlyph kind="book" />
+              <div class="filename">
+                <b class="ellipsis">{{ p.name }}</b>
+                <small>{{ new Date(p.time).toLocaleString('zh-CN', { hour12: false }) }}</small>
+              </div>
+              <PixelIcon name="arrow" />
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="section-heading">
+            <h1><PixelIcon name="book" />从论文到译本</h1>
+          </div>
           <div class="how">
-            <article>
-              <Layers /> <b>01　解析版面</b>
+            <article class="mint">
+              <span class="step-no">01</span><FileGlyph kind="text" />
+              <h2>解析版面</h2>
               <p>按页提取段落、图表和公式，保留原文页图。</p>
             </article>
-            <article>
-              <Languages /> <b>02　翻译与校对</b>
-              <p>调用 Codex，或导入 Agent 译文。每页完成后保存。</p>
+            <article class="lemon">
+              <span class="step-no">02</span><FileGlyph kind="book" />
+              <h2>翻译与校对</h2>
+              <p>调用 Codex 或导入 Agent 译文，对照原文逐页校对。</p>
             </article>
-            <article>
-              <FileDown /><b>03　导出译本</b>
-              <p>中文 PDF、原译交替的双语 PDF 和 Markdown。</p>
+            <article class="pink">
+              <span class="step-no">03</span><FileGlyph kind="md" />
+              <h2>导出译本</h2>
+              <p>生成中文 PDF、原译交替的双语 PDF 或 Markdown。</p>
             </article>
           </div>
         </template>
@@ -857,16 +829,22 @@ onMounted(async () => {
         </div>
         <div class="progress"><div :style="{ width: progress(project) + '%' }"></div></div>
         <div class="row toolbar">
-          <button class="icon" @click="turn(page.number - 1)" :disabled="page.number === 1 || !!busy">
+          <button
+            class="icon"
+            title="上一页"
+            @click="turn(page.number - 1)"
+            :disabled="page.number === 1 || !!busy"
+          >
             <ChevronLeft />
           </button>
-          <select :value="page.number" :disabled="!!busy" @change="selectPage">
+          <select aria-label="页码" :value="page.number" :disabled="!!busy" @change="selectPage">
             <option v-for="p in project.pages" :key="p.number" :value="p.number">
               {{ p.number }} / {{ project.count }}　{{ p.total === p.done ? '✓' : p.done + ' / ' + p.total }}
             </option>
           </select>
           <button
             class="icon"
+            title="下一页"
             @click="turn(page.number + 1)"
             :disabled="page.number === project.count || !!busy"
           >
@@ -900,20 +878,20 @@ onMounted(async () => {
         <div class="columns">
           <div class="paper-pane">
             <div class="row pane-head">
-              <b>原文</b><small>点击原文定位段落</small>
+              <b class="pane-title">原文</b><small>点击原文定位段落</small>
               <div class="spacer"></div>
               <button class="icon" @click="preview()" title="放大原文"><Maximize2 /></button>
             </div>
             <div class="page-bg">
               <div class="paper-img" @click="focusBlock">
                 <img :src="page.previewData" alt="原始 PDF 页面" draggable="false" />
-                <div class="highlight" :style="rect"></div>
+                <div v-if="currentBlock" class="highlight" :style="rect"></div>
               </div>
             </div>
           </div>
           <div class="editor">
             <div class="row pane-head">
-              <b>译文</b><label><input type="checkbox" v-model="filter" />仅待译</label>
+              <b class="pane-title">译文</b><label><input type="checkbox" v-model="filter" />仅待译</label>
               <div class="spacer"></div>
               <button class="link" @click="showSource = !showSource">
                 {{ showSource ? '收起原文' : '展开原文' }}
@@ -952,6 +930,7 @@ onMounted(async () => {
                 <textarea
                   v-if="b.translate"
                   v-model="rows[b.id]"
+                  :aria-label="b.id + ' 译文'"
                   :disabled="!!busy"
                   :rows="Math.min(12, Math.max(2, Math.ceil((rows[b.id]?.length || 0) / 28)))"
                   :placeholder="b.image ? '输入图中标注的译文或说明…' : '输入或粘贴译文…'"
@@ -971,23 +950,36 @@ onMounted(async () => {
           </div>
         </div>
       </section>
-      <section v-else class="screen">
-        <div class="top">
-          <div>
-            <h1>最近记录</h1>
-            <p>打开转换结果，或继续翻译之前的论文。</p>
-          </div>
+      <section v-else class="screen history-screen">
+        <div class="top row">
+          <h1>
+            <PixelIcon name="time" />最近记录<span v-if="history.length" class="count">{{
+              history.length
+            }}</span>
+          </h1>
+          <div class="spacer"></div>
+          <label v-if="history.length" class="search">
+            <PixelIcon name="search" />
+            <input v-model="query" type="search" aria-label="搜索记录" placeholder="搜索文件名或类型" />
+          </label>
           <button v-if="history.length" class="link" @click="modal = 'discard'"><Trash2 />清空记录</button>
         </div>
-        <div v-if="!history.length" class="blank">
-          <History />
-          <h2>暂无记录</h2>
-          <p>本机完成的转换和翻译会显示在这里。</p>
-          <button class="secondary" @click="go('convert')">去转换</button>
+        <div v-if="!matchingHistory.length" class="blank">
+          <div class="archive-picture">
+            <FileGlyph kind="text" />
+            <FileGlyph kind="png" />
+            <FileGlyph kind="mobi" />
+          </div>
+          <h2>{{ history.length ? '没有匹配的记录' : '还没有记录' }}</h2>
+          <p>
+            {{ history.length ? '试试文件名、格式或操作类型。' : '转换过的文件和论文工程会显示在这里。' }}
+          </p>
+          <button v-if="history.length" class="secondary" @click="query = ''">显示全部</button>
+          <button v-else class="primary" @click="go('convert')">去转换<PixelIcon name="arrow" /></button>
         </div>
         <div v-else class="queue">
-          <div v-for="h in history" :key="h.path" class="file">
-            <i :class="h.project ? 'violet' : 'mint'"><Library v-if="h.project" /><FileText v-else /></i>
+          <div v-for="h in matchingHistory" :key="h.path" class="file">
+            <FileGlyph :kind="h.project ? 'book' : ext(h.path)" />
             <div class="filename">
               <b class="ellipsis" :title="h.path">{{ h.name }}</b
               ><small
@@ -1005,16 +997,51 @@ onMounted(async () => {
         </div>
       </section>
     </main>
-    <div class="veil drop" v-if="dropped">
+    <footer class="statusbar">
+      <div class="status-inner">
+        <div class="destination">
+          <PixelIcon name="folder" /><span>输出目录</span>
+          <button
+            class="path ellipsis"
+            :title="out || '选择输出目录'"
+            :disabled="!!busy"
+            @click="pick('folder')"
+          >
+            {{ out || (view === 'paper' ? '工程目录 / exports' : '与源文件相同') }}
+          </button>
+          <button v-if="out" class="icon" @click="out = ''" title="恢复默认目录" :disabled="!!busy">
+            <RotateCw />
+          </button>
+          <button class="link" @click="pick('folder')" :disabled="!!busy">更改</button>
+        </div>
+        <div class="spacer"></div>
+        <div v-if="toast && !modal" class="status-toast" role="status"><CheckCircle2 />{{ toast }}</div>
+        <button class="engine-status" :title="device.engine || '查看运行环境'" @click="modal = 'settings'">
+          <span class="status-dot" :class="{ off: !device.engine }"></span>
+          {{ device.engine ? '本地引擎就绪' : '检查本地引擎' }}
+        </button>
+        <small>v{{ version }}</small>
+      </div>
+    </footer>
+    <div class="veil drop" v-if="dropped" role="status">
       <div><Plus />松开鼠标添加文件</div>
     </div>
-    <div v-if="toast" class="toast"><CheckCircle2 />{{ toast }}</div>
-    <div v-if="modal" class="veil" @click.self="modal = ''">
+    <div v-if="toast && modal" class="toast" role="status"><CheckCircle2 />{{ toast }}</div>
+    <div
+      v-if="modal"
+      ref="dialog"
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+      class="veil"
+      @click.self="modal = ''"
+    >
       <div v-if="modal === 'preview'" class="viewer">
-        <button class="icon" @click="modal = ''"><X /></button><img :src="pic" alt="放大图像" />
+        <button class="icon" aria-label="关闭预览" @click="modal = ''"><PixelIcon name="close" /></button
+        ><img :src="pic" alt="放大图像" />
       </div>
       <div v-else class="dialog">
-        <button class="icon close" @click="modal = ''"><X /></button>
+        <button class="icon close" title="关闭" @click="modal = ''"><PixelIcon name="close" /></button>
         <template v-if="modal === 'settings'"
           ><h2>偏好设置</h2>
           <h4>文件输出</h4>
@@ -1025,7 +1052,7 @@ onMounted(async () => {
           <p>同名结果会自动添加序号。翻译工程默认建在原件旁，译本保存到工程的 exports 文件夹或指定目录。</p>
           <button v-if="out" class="link" @click="out = ''">恢复默认目录</button>
           <h4>JPEG 质量　{{ quality }}%</h4>
-          <input type="range" min="40" max="100" v-model.number="quality" />
+          <input type="range" min="40" max="100" v-model.number="quality" aria-label="JPEG 质量" />
           <p>转换为 JPEG 时使用白色填充透明背景。</p>
           <h4>运行环境</h4>
           <p :title="device.browser">
@@ -1034,17 +1061,18 @@ onMounted(async () => {
           <p :title="device.codex">
             Codex CLI　{{ device.codex ? '已检测到，使用前需登录' : '未检测到，可使用外部 Agent' }}
           </p>
-          <p class="callout">
-            HTML 采用离线静态打印。DOCX、MOBI 按正文重新排版，仅支持未加密的文件。
-          </p>
+          <p class="callout">HTML 采用离线静态打印。DOCX、MOBI 按正文重新排版，仅支持未加密的文件。</p>
           <h4>关于 {{ productName }} v{{ version }}</h4>
-          <p>© 2026 FolioSail contributors · {{ license }}<br />可依许可条款修改和再分发。本程序不提供任何担保。</p>
+          <p>
+            © 2026 FolioSail contributors · {{ license
+            }}<br />可依许可条款修改和再分发。本程序不提供任何担保。
+          </p>
           <details class="license">
             <summary>查看许可全文</summary>
             <pre tabindex="0">{{ licenseText }}</pre>
           </details>
-          <button class="link" @click="copy('https://github.com/sinxy-sai/FolioSail/tree/v' + version)">
-            <Copy />复制本版本源码链接
+          <button class="link" @click="copy('https://github.com/sinxy-sai/FolioSail')">
+            <Copy />复制项目地址
           </button>
         </template>
         <template v-if="modal === 'agent'"

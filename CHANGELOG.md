@@ -1,5 +1,13 @@
 # 变更记录
 
+## [v0.2.0](https://github.com/sinxy-sai/FolioSail/releases/tag/v0.2.0) · 2026-12-17
+
+- 顶部导航和底部状态栏为转换队列、论文原文与译文腾出更多横向空间。
+- 新增像素帆船与翻译书页插画。使用高饱和色块区分快捷转换，阅读区域保持浅色底。
+- 快捷转换可筛选文档和图片。最近记录支持按文件名或类型搜索。
+- 按 `Ctrl+O` 选择文件，按 `Ctrl+S` 保存本页译文。弹窗支持键盘导航和 `Esc` 关闭。
+- 继续使用 `.foliosail` 工程，保留已有工程和偏好设置。
+
 ## [v0.1.0](https://github.com/sinxy-sai/FolioSail/releases/tag/v0.1.0) · 2026-12-17
 
 首个公开版本面向 Windows x64。完整解压便携包后打开 `FolioSail.exe` 即可使用。

@@ -228,7 +228,7 @@ func main() {
 	}
 	err = wails.Run(&options.App{
 		Title: product.Name + "  ·  文档转换与论文翻译", Width: 1150, Height: 790, MinWidth: 920, MinHeight: 655,
-		BackgroundColour: options.NewRGB(248, 249, 252),
+		BackgroundColour: options.NewRGB(255, 249, 233),
 		AssetServer:      &assetserver.Options{Assets: assets}, OnStartup: app.startup, OnBeforeClose: app.beforeClose,
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		Bind:        []interface{}{app},

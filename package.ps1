@@ -62,13 +62,15 @@ if (!$EngineOnly) {
 }
 Copy-Item -LiteralPath 'README.md', 'LICENSE', 'CHANGELOG.md', 'THIRD_PARTY.md' -Destination $outputDir -Force
 New-Item -ItemType Directory -Force -Path "$outputDir\docs", "$outputDir\assets" | Out-Null
-Copy-Item -LiteralPath 'assets\foliosail.svg' -Destination "$outputDir\assets" -Force
+Copy-Item -LiteralPath 'assets\foliosail.svg', 'assets\home.png' -Destination "$outputDir\assets" -Force
 Copy-Item -LiteralPath 'docs\agent-api.md', 'docs\building.md' -Destination "$outputDir\docs" -Force
 if ($archive) {
     go vet -mod=readonly -tags 'desktop,production' ./...
     if ($LASTEXITCODE) { throw 'Go vet failed.' }
     & $python -m pytest -q tests
     if ($LASTEXITCODE) { throw 'Unit tests failed.' }
+    & $python tests\check-ui.py
+    if ($LASTEXITCODE) { throw 'Desktop interface checks failed.' }
     & $python tests\check-release.py --dir $stage
     if ($LASTEXITCODE) { throw 'Packaged application tests failed.' }
     $bundleOptions = @()

@@ -5,13 +5,21 @@
 
 一个面向 Windows x64 的文档转换与论文翻译客户端。常用格式可在本地批量转换。翻译论文时，FolioSail 提取段落、页面和图表，按编号接收译文，再生成中文 PDF、双语 PDF 或 Markdown。
 
-**[下载 Windows x64 便携包](https://github.com/sinxy-sai/FolioSail/releases/download/v0.1.0/FolioSail-0.1.0-windows-x64.zip)**　·　[版本说明与校验值](https://github.com/sinxy-sai/FolioSail/releases/tag/v0.1.0)　·　[更新记录](CHANGELOG.md)
+**[下载 Windows x64 便携包](https://github.com/sinxy-sai/FolioSail/releases/download/v0.2.0/FolioSail-0.2.0-windows-x64.zip)**　·　[版本说明与校验值](https://github.com/sinxy-sai/FolioSail/releases/tag/v0.2.0)　·　[更新记录](CHANGELOG.md)
+
+![FolioSail v0.2.0 格式转换首页，含文件拖放区和八个快捷转换入口](assets/home.png)
 
 ## 快速开始
 
 - **使用便携包**　将 ZIP 完整解压到空目录，打开 `FolioSail` 文件夹，双击 `FolioSail.exe`。请保持 `foliosail-engine.exe` 和 `_internal` 与主程序在同一目录。程序未签名，建议先[校验下载文件](docs/building.md#校验下载文件)。无需安装开发工具。
 - **从源码构建**　按 [Windows 构建与测试](docs/building.md) 安装依赖并运行 `.\package.ps1`。
 - **使用现有 Agent**　打开翻译工程后点击「Agent 接口」复制任务说明。JSON 示例和 MCP 配置见 [Agent 接入指南](docs/agent-api.md)。
+
+### 从 v0.1.0 升级
+
+将 v0.2.0 完整解压到新目录，启动后可直接打开已有的 `.foliosail` 工程。顶部导航可切换格式转换、论文翻译和最近记录。底部可更改输出目录，右上角齿轮可调整 JPEG 质量和查看运行环境。
+
+在格式转换和论文翻译页按 **Ctrl+O** 可直接选择文件。快捷转换可按文档或图片筛选，最近记录支持搜索文件名、扩展名或操作类型。
 
 ## 转换文档和图片
 
@@ -39,7 +47,7 @@ Windows 界面使用 WebView2。排版 Markdown、HTML、DOCX 和译文 PDF 需�
 4. 每页自动翻译成功后独立保存，暂停在当前页结束后生效。重新打开时会定位到首个待译页，已经填好的块会跳过。若其他 Agent 更新了译文，先备份手动改动，撤销未保存部分，再点击页码旁的刷新按钮。
 5. 点击「导出」，选择中文 PDF、双语 PDF 或内嵌图片的 Markdown。双语 PDF 按原页、对应中文页的顺序交替，较长译文会增加续页，书签可定位原页与译页。未完成时只能导出带有「待译」标记的草稿。默认保存在工程内 `exports`，若已选择输出目录则以所选目录为准。
 
-继续翻译时，使用「最近的论文」或「打开工程」选择 `.foliosail` 目录。客户端只接受 FolioSail 工程。旧版用户请重新导入原始 PDF，改目录名无法迁移译文。每次导入都会另建工程。备份时复制整个工程文件夹，按原材料的保密要求存放原文、图片及译文。
+继续翻译时，使用「继续翻译」或「打开工程」选择 `.foliosail` 目录。客户端只接受 FolioSail 工程。v0.1.0 之前的内部试用工程需重新导入原始 PDF，改目录名无法迁移译文。每次导入都会另建工程。备份时复制整个工程文件夹，按原材料的保密要求存放原文、图片及译文。
 
 ### Codex 连接与隐私
 
@@ -55,4 +63,4 @@ Windows 界面使用 WebView2。排版 Markdown、HTML、DOCX 和译文 PDF 需�
 
 Copyright © 2026 FolioSail contributors. FolioSail 采用 [GNU Affero General Public License 第 3 版](LICENSE)（仅第 3 版，`AGPL-3.0-only`）。你可以依照许可条款使用、修改和再分发本程序。本程序不提供任何担保。
 
-[v0.1.0 源码](https://github.com/sinxy-sai/FolioSail/archive/refs/tags/v0.1.0.zip) 包含构建脚本、依赖清单和测试，详见[构建说明](docs/building.md)。第三方组件保留各自的许可条款，来源及对应源码见[第三方组件说明](THIRD_PARTY.md)。
+[v0.2.0 源码](https://github.com/sinxy-sai/FolioSail/archive/refs/tags/v0.2.0.zip) 包含构建脚本、依赖清单和测试，详见[构建说明](docs/building.md)。第三方组件保留各自的许可条款，来源及对应源码见[第三方组件说明](THIRD_PARTY.md)。
